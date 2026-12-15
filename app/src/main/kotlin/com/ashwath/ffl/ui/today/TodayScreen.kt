@@ -1,0 +1,221 @@
+package com.ashwath.ffl.ui.today
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ashwath.ffl.data.model.TaskWithArea
+import com.ashwath.ffl.ui.common.SlimTopBar
+import com.ashwath.ffl.ui.theme.LocalTierColors
+import com.ashwath.ffl.viewmodel.TodayUiState
+import com.ashwath.ffl.viewmodel.TodayViewModel
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+private val DayLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
+
+@Composable
+fun TodayScreen(viewModel: TodayViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf<TaskEditorTarget?>(null) }
+
+    TodayContent(
+        state = state,
+        onAdd = { editing = TaskEditorTarget.New },
+        onOpen = { editing = TaskEditorTarget.Existing(it) },
+        onToggle = { task, done -> viewModel.setDone(task.task.id, done) }
+    )
+
+    editing?.let { target ->
+        TaskEditorDialog(
+            target = target,
+            areas = state.boardAreas,
+            onDismiss = { editing = null },
+            onSave = { title, notes, areaId, due ->
+                when (target) {
+                    TaskEditorTarget.New -> viewModel.add(title, notes, areaId, due)
+                    is TaskEditorTarget.Existing ->
+                        viewModel.update(target.task.task.id, title, notes, areaId, due)
+                }
+                editing = null
+            },
+            onDelete = {
+                if (target is TaskEditorTarget.Existing) viewModel.delete(target.task.task.id)
+                editing = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun TodayContent(
+    state: TodayUiState,
+    onAdd: () -> Unit,
+    onOpen: (TaskWithArea) -> Unit,
+    onToggle: (TaskWithArea, Boolean) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        SlimTopBar(
+            title = "Today",
+            subtitle = LocalDate.now().format(DayLabel),
+            actions = {
+                IconButton(onClick = onAdd) {
+                    Icon(Icons.Outlined.Add, contentDescription = "Add a task")
+                }
+            }
+        )
+
+        if (state.loading) return@Column
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 48.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            // The one place the board shows up in daily life, until the morning
+            // digest exists. Silent while easing off.
+            if (!state.lowCapacity && state.focusAreas.isNotEmpty()) {
+                item(key = "focus-strip") {
+                    Text(
+                        text = "Focus: " + state.focusAreas.joinToString(", "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LocalTierColors.current.focus,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+            }
+
+            if (state.hasNothingOpen && state.doneToday.isEmpty()) {
+                item(key = "empty") { EmptyToday() }
+                return@LazyColumn
+            }
+
+            section("Today", state.today, onOpen, onToggle)
+            section("Upcoming", state.upcoming, onOpen, onToggle, showDate = true)
+            section("Anytime", state.anytime, onOpen, onToggle)
+            section("Done today", state.doneToday, onOpen, onToggle)
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.section(
+    title: String,
+    tasks: List<TaskWithArea>,
+    onOpen: (TaskWithArea) -> Unit,
+    onToggle: (TaskWithArea, Boolean) -> Unit,
+    showDate: Boolean = false
+) {
+    if (tasks.isEmpty()) return
+    item(key = "header-" + title) { SectionHeader(title) }
+    items(tasks, key = { "task-" + it.task.id }) { task ->
+        TaskRow(
+            task = task,
+            showDate = showDate,
+            onClick = { onOpen(task) },
+            onToggle = { onToggle(task, it) }
+        )
+    }
+    item(key = "gap-" + title) { Spacer(Modifier.height(16.dp)) }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+    )
+}
+
+@Composable
+private fun TaskRow(
+    task: TaskWithArea,
+    showDate: Boolean,
+    onClick: () -> Unit,
+    onToggle: (Boolean) -> Unit
+) {
+    val tierColors = LocalTierColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = task.task.isDone, onCheckedChange = onToggle)
+        Column(modifier = Modifier.padding(start = 4.dp)) {
+            Text(
+                text = task.task.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (task.task.isDone) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                textDecoration = if (task.task.isDone) TextDecoration.LineThrough else null
+            )
+            val bits = buildList {
+                if (showDate) {
+                    task.task.dueEpochDay?.let {
+                        add(LocalDate.ofEpochDay(it).format(DayLabel))
+                    }
+                }
+                task.areaName?.let { add(it) }
+            }
+            if (bits.isNotEmpty()) {
+                Text(
+                    text = bits.joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium,
+                    // A task wears the colour of the tier its area sits in, so a
+                    // glance at the day says where the day is going.
+                    color = task.tier?.let { tierColors.accent(it) }
+                        ?: MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyToday() {
+    Column(modifier = Modifier.padding(top = 48.dp)) {
+        Text(
+            text = "Nothing written down",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(
+            text = "Add what you want to get to. A date is optional — anything " +
+                "without one waits under Anytime.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+    }
+}

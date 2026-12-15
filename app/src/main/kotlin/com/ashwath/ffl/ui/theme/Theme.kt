@@ -70,7 +70,14 @@ private val LightScheme = lightColorScheme(
     surfaceVariant = PaperSunk,
     onSurfaceVariant = Slate,
     outline = Color(0xFFC9C6C0),
-    outlineVariant = Color(0xFFE2DFD9)
+    outlineVariant = Color(0xFFE2DFD9),
+    // Material's baseline containers are purple-tinted; these keep the warm
+    // neutral through nav bars, dialogs and sheets.
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF7F5F1),
+    surfaceContainer = PaperSunk,
+    surfaceContainerHigh = Color(0xFFEDEAE5),
+    surfaceContainerHighest = Color(0xFFE6E3DC)
 )
 
 private val DarkScheme = darkColorScheme(
@@ -89,7 +96,12 @@ private val DarkScheme = darkColorScheme(
     surfaceVariant = InkSoft,
     onSurfaceVariant = Mist,
     outline = Color(0xFF494C52),
-    outlineVariant = Color(0xFF33363B)
+    outlineVariant = Color(0xFF33363B),
+    surfaceContainerLowest = Color(0xFF121315),
+    surfaceContainerLow = Color(0xFF1F2124),
+    surfaceContainer = InkSoft,
+    surfaceContainerHigh = Color(0xFF34373B),
+    surfaceContainerHighest = Color(0xFF3E4147)
 )
 
 /**

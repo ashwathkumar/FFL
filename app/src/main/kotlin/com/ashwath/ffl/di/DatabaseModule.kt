@@ -6,7 +6,9 @@ import com.ashwath.ffl.data.db.AreaDao
 import com.ashwath.ffl.data.db.AssignmentDao
 import com.ashwath.ffl.data.db.FflDatabase
 import com.ashwath.ffl.data.db.LowCapacityDao
+import com.ashwath.ffl.data.db.MIGRATION_1_2
 import com.ashwath.ffl.data.db.PeriodDao
+import com.ashwath.ffl.data.db.TaskDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,6 +24,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): FflDatabase =
         Room.databaseBuilder(context, FflDatabase::class.java, FflDatabase.NAME)
+            .addMigrations(MIGRATION_1_2)
             .build()
 
     @Provides
@@ -35,4 +38,7 @@ object DatabaseModule {
 
     @Provides
     fun provideLowCapacityDao(db: FflDatabase): LowCapacityDao = db.lowCapacityDao()
+
+    @Provides
+    fun provideTaskDao(db: FflDatabase): TaskDao = db.taskDao()
 }

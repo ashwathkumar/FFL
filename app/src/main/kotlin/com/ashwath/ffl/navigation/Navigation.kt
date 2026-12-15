@@ -1,20 +1,39 @@
 package com.ashwath.ffl.navigation
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.ashwath.ffl.ui.home.BoardScreen
+import com.ashwath.ffl.ui.today.TodayScreen
 
 sealed class Screen(val route: String) {
+    data object Today : Screen("today")
     data object Board : Screen("board")
 }
 
+data class NavItem(
+    val screen: Screen,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+)
+
+val navItems = listOf(
+    NavItem(Screen.Today, "Today", Icons.Filled.TaskAlt, Icons.Outlined.TaskAlt),
+    NavItem(Screen.Board, "Board", Icons.Filled.Layers, Icons.Outlined.Layers)
+)
+
 @Composable
 fun FflNavHost(navController: NavHostController) {
-    NavHost(navController = navController, startDestination = Screen.Board.route) {
-        composable(Screen.Board.route) {
-            BoardScreen()
-        }
+    NavHost(navController = navController, startDestination = Screen.Today.route) {
+        composable(Screen.Today.route) { TodayScreen() }
+        composable(Screen.Board.route) { BoardScreen() }
     }
 }
