@@ -16,6 +16,8 @@ down. Before adding anything that displays progress, check it against this:
 - No red for a miss. Red is for destructive actions only.
 - Nothing is ever "late" or "overdue". Undone work from an earlier day simply
   arrives in Today, unmarked. You already know; saying it again only stings.
+- The digest reports, never grades: how many tasks are waiting and what you
+  said matters. No "you completed 2 of 5 yesterday".
 - "Last touched 3 days ago" is a mirror. "2/5 this week" is a scold. Same data.
 
 The one legitimate nudge is an offer to **change the goal**, never a complaint

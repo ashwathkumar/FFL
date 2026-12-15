@@ -17,7 +17,7 @@ import com.ashwath.ffl.data.model.Task
         LowCapacitySpan::class,
         Task::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

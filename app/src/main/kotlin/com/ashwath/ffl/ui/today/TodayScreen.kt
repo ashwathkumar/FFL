@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,7 +47,10 @@ import java.time.format.DateTimeFormatter
 private val DayLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
 
 @Composable
-fun TodayScreen(viewModel: TodayViewModel = hiltViewModel()) {
+fun TodayScreen(
+    onOpenSettings: () -> Unit,
+    viewModel: TodayViewModel = hiltViewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<TaskEditorTarget?>(null) }
 
@@ -54,7 +58,8 @@ fun TodayScreen(viewModel: TodayViewModel = hiltViewModel()) {
         state = state,
         onAdd = { editing = TaskEditorTarget.New },
         onOpen = { editing = TaskEditorTarget.Existing(it) },
-        onToggle = { task, done -> viewModel.setDone(task.task.id, done) }
+        onToggle = { task, done -> viewModel.setDone(task.task.id, done) },
+        onOpenSettings = onOpenSettings
     )
 
     editing?.let { target ->
@@ -62,11 +67,12 @@ fun TodayScreen(viewModel: TodayViewModel = hiltViewModel()) {
             target = target,
             areas = state.boardAreas,
             onDismiss = { editing = null },
-            onSave = { title, notes, areaId, due ->
+            onSave = { title, notes, areaId, due, remindAt ->
                 when (target) {
-                    TaskEditorTarget.New -> viewModel.add(title, notes, areaId, due)
-                    is TaskEditorTarget.Existing ->
-                        viewModel.update(target.task.task.id, title, notes, areaId, due)
+                    TaskEditorTarget.New -> viewModel.add(title, notes, areaId, due, remindAt)
+                    is TaskEditorTarget.Existing -> viewModel.update(
+                        target.task.task.id, title, notes, areaId, due, remindAt
+                    )
                 }
                 editing = null
             },
@@ -83,7 +89,8 @@ private fun TodayContent(
     state: TodayUiState,
     onAdd: () -> Unit,
     onOpen: (TaskWithArea) -> Unit,
-    onToggle: (TaskWithArea, Boolean) -> Unit
+    onToggle: (TaskWithArea, Boolean) -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     // Today and Done today are the screen. Everything else is a drawer you
     // open on purpose, so the day is not read against a backlog.
@@ -97,6 +104,9 @@ private fun TodayContent(
             actions = {
                 IconButton(onClick = onAdd) {
                     Icon(Icons.Outlined.Add, contentDescription = "Add a task")
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "Settings")
                 }
             }
         )

@@ -35,6 +35,8 @@ data class Task(
     val notes: String? = null,
     val areaId: Long? = null,
     val dueEpochDay: Long? = null,
+    /** When to be nudged about it. Independent of [dueEpochDay]. */
+    val remindAtMs: Long? = null,
     val completedAtMs: Long? = null,
     val createdAtMs: Long = System.currentTimeMillis(),
     val sortOrder: Int = 0

@@ -68,14 +68,23 @@ class TodayViewModel @Inject constructor(
         viewModelScope.launch { planRepository.ensureOpenPeriod() }
     }
 
-    fun add(title: String, notes: String?, areaId: Long?, dueEpochDay: Long?) {
+    fun add(title: String, notes: String?, areaId: Long?, dueEpochDay: Long?, remindAtMs: Long?) {
         if (title.isBlank()) return
-        viewModelScope.launch { taskRepository.add(title, notes, areaId, dueEpochDay) }
+        viewModelScope.launch { taskRepository.add(title, notes, areaId, dueEpochDay, remindAtMs) }
     }
 
-    fun update(id: Long, title: String, notes: String?, areaId: Long?, dueEpochDay: Long?) {
+    fun update(
+        id: Long,
+        title: String,
+        notes: String?,
+        areaId: Long?,
+        dueEpochDay: Long?,
+        remindAtMs: Long?
+    ) {
         if (title.isBlank()) return
-        viewModelScope.launch { taskRepository.update(id, title, notes, areaId, dueEpochDay) }
+        viewModelScope.launch {
+            taskRepository.update(id, title, notes, areaId, dueEpochDay, remindAtMs)
+        }
     }
 
     fun setDone(id: Long, done: Boolean) {

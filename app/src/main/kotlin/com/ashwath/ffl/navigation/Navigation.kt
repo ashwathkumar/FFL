@@ -11,11 +11,13 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.ashwath.ffl.ui.home.BoardScreen
+import com.ashwath.ffl.ui.settings.SettingsScreen
 import com.ashwath.ffl.ui.today.TodayScreen
 
 sealed class Screen(val route: String) {
     data object Today : Screen("today")
     data object Board : Screen("board")
+    data object Settings : Screen("settings")
 }
 
 data class NavItem(
@@ -30,10 +32,22 @@ val navItems = listOf(
     NavItem(Screen.Board, "Board", Icons.Filled.Layers, Icons.Outlined.Layers)
 )
 
+/** Routes that keep the bottom bar. Settings is pushed over it. */
+val topLevelRoutes = navItems.map { it.screen.route }.toSet()
+
 @Composable
 fun FflNavHost(navController: NavHostController) {
     NavHost(navController = navController, startDestination = Screen.Today.route) {
-        composable(Screen.Today.route) { TodayScreen() }
+        composable(Screen.Today.route) {
+            TodayScreen(onOpenSettings = { navController.navigate(Screen.Settings.route) })
+        }
         composable(Screen.Board.route) { BoardScreen() }
+        composable(Screen.Settings.route) {
+            SettingsScreen(onBack = {
+                if (!navController.popBackStack()) {
+                    navController.navigate(Screen.Today.route) { launchSingleTop = true }
+                }
+            })
+        }
     }
 }

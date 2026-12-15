@@ -31,6 +31,20 @@ interface AssignmentDao {
     """)
     fun observeForPeriod(periodId: Long): Flow<List<AreaAssignment>>
 
+    /** One-shot version of [observeForPeriod], for building the digest. */
+    @Query("""
+        SELECT areas.*,
+               assignments.tier AS tier,
+               assignments.intention AS intention,
+               assignments.sortOrder AS sortOrder
+        FROM assignments
+        INNER JOIN areas ON areas.id = assignments.areaId
+        WHERE assignments.periodId = :periodId
+          AND areas.archivedAtMs IS NULL
+        ORDER BY assignments.sortOrder ASC, areas.name COLLATE NOCASE ASC
+    """)
+    suspend fun getBoardForPeriod(periodId: Long): List<AreaAssignment>
+
     @Query("SELECT * FROM assignments WHERE periodId = :periodId")
     suspend fun getForPeriod(periodId: Long): List<Assignment>
 

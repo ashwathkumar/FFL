@@ -46,6 +46,20 @@ interface TaskDao {
     """)
     fun observeOpen(periodId: Long): Flow<List<TaskWithArea>>
 
+    /** Tasks with a reminder still ahead of them, for rescheduling after a reboot. */
+    @Query("SELECT * FROM tasks WHERE completedAtMs IS NULL AND remindAtMs IS NOT NULL AND remindAtMs > :nowMs")
+    suspend fun getPendingReminders(nowMs: Long): List<Task>
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE completedAtMs IS NULL AND dueEpochDay IS NOT NULL AND dueEpochDay <= :day")
+    suspend fun countDueBy(day: Long): Int
+
+    /** The area a task is tagged with, for giving a reminder some context. */
+    @Query("SELECT areas.name FROM tasks LEFT JOIN areas ON areas.id = tasks.areaId WHERE tasks.id = :id")
+    suspend fun areaNameFor(id: Long): String?
+
+    @Query("UPDATE tasks SET remindAtMs = NULL WHERE id = :id")
+    suspend fun clearReminder(id: Long)
+
     /** What you finished since [sinceMs] — the day's mirror, not a score. */
     @Query("""
         SELECT tasks.*,

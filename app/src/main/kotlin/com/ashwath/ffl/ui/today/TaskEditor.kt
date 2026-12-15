@@ -18,18 +18,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ashwath.ffl.data.model.AreaAssignment
 import com.ashwath.ffl.data.model.TaskWithArea
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
@@ -39,6 +44,7 @@ sealed interface TaskEditorTarget {
 }
 
 private val ShortDate: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
+private val ReminderStamp: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM, h:mm a")
 private const val MILLIS_PER_DAY = 86_400_000L
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -47,7 +53,13 @@ fun TaskEditorDialog(
     target: TaskEditorTarget,
     areas: List<AreaAssignment>,
     onDismiss: () -> Unit,
-    onSave: (title: String, notes: String?, areaId: Long?, dueEpochDay: Long?) -> Unit,
+    onSave: (
+        title: String,
+        notes: String?,
+        areaId: Long?,
+        dueEpochDay: Long?,
+        remindAtMs: Long?
+    ) -> Unit,
     onDelete: () -> Unit
 ) {
     val existing = (target as? TaskEditorTarget.Existing)?.task
@@ -59,7 +71,11 @@ fun TaskEditorDialog(
     var due by remember {
         mutableStateOf(if (existing == null) todayEpochDay else existing.task.dueEpochDay)
     }
-    var picking by remember { mutableStateOf(false) }
+    var remindAt by remember { mutableStateOf(existing?.task?.remindAtMs) }
+
+    var pickingDue by remember { mutableStateOf(false) }
+    var pickingReminderDay by remember { mutableStateOf(false) }
+    var reminderDay by remember { mutableStateOf<LocalDate?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -99,12 +115,34 @@ fun TaskEditorDialog(
                         label = { Text("Anytime") }
                     )
                 }
-                TextButton(onClick = { picking = true }) {
+                TextButton(onClick = { pickingDue = true }) {
                     val other = due?.takeIf { it != todayEpochDay && it != todayEpochDay + 1 }
                     Text(
                         if (other != null) LocalDate.ofEpochDay(other).format(ShortDate)
                         else "Pick a day"
                     )
+                }
+
+                Label("Remind me")
+                val currentReminder = remindAt
+                if (currentReminder == null) {
+                    TextButton(onClick = { pickingReminderDay = true }) {
+                        Text("Set a reminder")
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = { pickingReminderDay = true },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                Instant.ofEpochMilli(currentReminder)
+                                    .atZone(ZoneId.systemDefault())
+                                    .format(ReminderStamp)
+                            )
+                        }
+                        TextButton(onClick = { remindAt = null }) { Text("Clear") }
+                    }
                 }
 
                 if (areas.isNotEmpty()) {
@@ -134,34 +172,86 @@ fun TaskEditorDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(title, notes.ifBlank { null }, areaId, due) },
+                onClick = { onSave(title, notes.ifBlank { null }, areaId, due, remindAt) },
                 enabled = title.isNotBlank()
             ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 
-    if (picking) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = (due ?: todayEpochDay) * MILLIS_PER_DAY
+    if (pickingDue) {
+        DayPicker(
+            initialEpochDay = due ?: todayEpochDay,
+            onDismiss = { pickingDue = false },
+            onPicked = { due = it.toEpochDay(); pickingDue = false }
         )
-        DatePickerDialog(
-            onDismissRequest = { picking = false },
+    }
+
+    // A reminder is a day then a time, picked in that order.
+    if (pickingReminderDay) {
+        DayPicker(
+            initialEpochDay = remindAt
+                ?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
+                ?.toEpochDay()
+                ?: due
+                ?: todayEpochDay,
+            onDismiss = { pickingReminderDay = false },
+            onPicked = { reminderDay = it; pickingReminderDay = false }
+        )
+    }
+
+    val pendingDay = reminderDay
+    if (pendingDay != null) {
+        val existingTime = remindAt
+            ?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime() }
+        val timeState = rememberTimePickerState(
+            initialHour = existingTime?.hour ?: 9,
+            initialMinute = existingTime?.minute ?: 0,
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { reminderDay = null },
+            title = { Text("Reminder time") },
+            text = { TimePicker(state = timeState) },
             confirmButton = {
                 TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { millis ->
-                        due = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneOffset.UTC)
-                            .toLocalDate()
-                            .toEpochDay()
-                    }
-                    picking = false
-                }) { Text("OK") }
+                    remindAt = LocalDateTime.of(pendingDay, java.time.LocalTime.of(
+                        timeState.hour, timeState.minute
+                    )).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    reminderDay = null
+                }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } }
-        ) {
-            DatePicker(state = pickerState)
-        }
+            dismissButton = {
+                TextButton(onClick = { reminderDay = null }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DayPicker(
+    initialEpochDay: Long,
+    onDismiss: () -> Unit,
+    onPicked: (LocalDate) -> Unit
+) {
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initialEpochDay * MILLIS_PER_DAY
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                state.selectedDateMillis?.let { millis ->
+                    onPicked(
+                        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                    )
+                } ?: onDismiss()
+            }) { Text("OK") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    ) {
+        DatePicker(state = state)
     }
 }
 
