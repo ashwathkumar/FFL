@@ -10,10 +10,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +85,11 @@ private fun TodayContent(
     onOpen: (TaskWithArea) -> Unit,
     onToggle: (TaskWithArea, Boolean) -> Unit
 ) {
+    // Today and Done today are the screen. Everything else is a drawer you
+    // open on purpose, so the day is not read against a backlog.
+    var upcomingOpen by rememberSaveable { mutableStateOf(false) }
+    var anytimeOpen by rememberSaveable { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         SlimTopBar(
             title = "Today",
@@ -116,15 +126,36 @@ private fun TodayContent(
                 return@LazyColumn
             }
 
-            section("Today", state.today, onOpen, onToggle)
-            section("Upcoming", state.upcoming, onOpen, onToggle, showDate = true)
-            section("Anytime", state.anytime, onOpen, onToggle)
+            if (state.today.isEmpty()) {
+                item(key = "nothing-today") { NothingToday() }
+            } else {
+                section("Today", state.today, onOpen, onToggle)
+            }
+
+            collapsibleSection(
+                title = "Upcoming",
+                tasks = state.upcoming,
+                expanded = upcomingOpen,
+                onHeaderClick = { upcomingOpen = !upcomingOpen },
+                onOpen = onOpen,
+                onToggle = onToggle,
+                showDate = true
+            )
+            collapsibleSection(
+                title = "Anytime",
+                tasks = state.anytime,
+                expanded = anytimeOpen,
+                onHeaderClick = { anytimeOpen = !anytimeOpen },
+                onOpen = onOpen,
+                onToggle = onToggle
+            )
+
             section("Done today", state.doneToday, onOpen, onToggle)
         }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.section(
+private fun LazyListScope.section(
     title: String,
     tasks: List<TaskWithArea>,
     onOpen: (TaskWithArea) -> Unit,
@@ -133,7 +164,40 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
 ) {
     if (tasks.isEmpty()) return
     item(key = "header-" + title) { SectionHeader(title) }
-    items(tasks, key = { "task-" + it.task.id }) { task ->
+    taskItems(title, tasks, showDate, onOpen, onToggle)
+    item(key = "gap-" + title) { Spacer(Modifier.height(16.dp)) }
+}
+
+private fun LazyListScope.collapsibleSection(
+    title: String,
+    tasks: List<TaskWithArea>,
+    expanded: Boolean,
+    onHeaderClick: () -> Unit,
+    onOpen: (TaskWithArea) -> Unit,
+    onToggle: (TaskWithArea, Boolean) -> Unit,
+    showDate: Boolean = false
+) {
+    if (tasks.isEmpty()) return
+    item(key = "header-" + title) {
+        SectionHeader(
+            title = title,
+            count = tasks.size,
+            expanded = expanded,
+            onClick = onHeaderClick
+        )
+    }
+    if (expanded) taskItems(title, tasks, showDate, onOpen, onToggle)
+    item(key = "gap-" + title) { Spacer(Modifier.height(if (expanded) 16.dp else 4.dp)) }
+}
+
+private fun LazyListScope.taskItems(
+    title: String,
+    tasks: List<TaskWithArea>,
+    showDate: Boolean,
+    onOpen: (TaskWithArea) -> Unit,
+    onToggle: (TaskWithArea, Boolean) -> Unit
+) {
+    items(tasks, key = { title + "-" + it.task.id }) { task ->
         TaskRow(
             task = task,
             showDate = showDate,
@@ -141,17 +205,38 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
             onToggle = { onToggle(task, it) }
         )
     }
-    item(key = "gap-" + title) { Spacer(Modifier.height(16.dp)) }
 }
 
 @Composable
-private fun SectionHeader(title: String) {
-    Text(
-        text = title.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-    )
+private fun SectionHeader(
+    title: String,
+    count: Int? = null,
+    expanded: Boolean? = null,
+    onClick: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title.uppercase() + if (count != null) "  " + count else "",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (expanded != null) {
+            Icon(
+                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(start = 2.dp)
+                    .size(18.dp)
+            )
+        }
+    }
 }
 
 @Composable
@@ -201,6 +286,16 @@ private fun TaskRow(
             }
         }
     }
+}
+
+@Composable
+private fun NothingToday() {
+    Text(
+        text = "Nothing scheduled for today.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)
+    )
 }
 
 @Composable
