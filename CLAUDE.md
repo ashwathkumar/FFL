@@ -1,0 +1,47 @@
+# FFL
+
+A productivity app that tracks what someone has decided matters right now, and
+stays out of the way when life does not cooperate.
+
+## The one rule
+
+**The app shows presence, never absence.**
+
+Every guilt-inducing productivity app got that way through a number that can go
+down. Before adding anything that displays progress, check it against this:
+
+- No streaks. Nothing that accumulates can break.
+- No completion percentages. Anything under 100% reads as failure.
+- No "0 this week". Absence is rendered as nothing, not as zero.
+- No red for a miss. Red is for destructive actions only.
+- "Last touched 3 days ago" is a mirror. "2/5 this week" is a scold. Same data.
+
+The one legitimate nudge is an offer to **change the goal**, never a complaint
+about the gap: *"Writing is a Focus this quarter. Nothing logged in 12 days —
+still a Focus?"* with buttons to move it to Floor or Later.
+
+## The model
+
+`Tier` is one axis of attention, not three buckets:
+
+- **Focus** — actively pushing on it
+- **Floor** — keeping the baseline, not growing it
+- **Later** — consciously parked. A decision, not a lapse.
+
+Areas are durable and outlive periods. The tier lives in `Assignment`, keyed by
+(period, area), so an area can be Focus in Q1 and Later in Q3 without losing its
+history.
+
+Periods are contiguous, non-overlapping, and exactly one is open at a time.
+
+Low capacity is **declared by the user, never inferred by the app**. It is stored
+as spans rather than a flag so a review can acknowledge the dip honestly.
+
+## Build conventions
+
+- Compose + Material 3, Hilt, Room, single `:app` module
+- `SlimTopBar`, not `TopAppBar` — Material's is 64dp and applies its own status
+  bar inset on top of the Scaffold's
+- No dynamic colour: the three tier hues carry meaning and cannot be reassigned
+  by the system wallpaper
+- JDK 17, `JAVA_HOME` at the Android Studio JBR

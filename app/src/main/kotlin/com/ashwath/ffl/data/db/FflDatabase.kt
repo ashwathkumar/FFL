@@ -1,0 +1,26 @@
+package com.ashwath.ffl.data.db
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import com.ashwath.ffl.data.model.Area
+import com.ashwath.ffl.data.model.Assignment
+import com.ashwath.ffl.data.model.LowCapacitySpan
+import com.ashwath.ffl.data.model.Period
+
+@Database(
+    entities = [Area::class, Period::class, Assignment::class, LowCapacitySpan::class],
+    version = 1,
+    exportSchema = false
+)
+@TypeConverters(Converters::class)
+abstract class FflDatabase : RoomDatabase() {
+    abstract fun areaDao(): AreaDao
+    abstract fun periodDao(): PeriodDao
+    abstract fun assignmentDao(): AssignmentDao
+    abstract fun lowCapacityDao(): LowCapacityDao
+
+    companion object {
+        const val NAME = "ffl.db"
+    }
+}

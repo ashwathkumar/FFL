@@ -1,0 +1,38 @@
+package com.ashwath.ffl.di
+
+import android.content.Context
+import androidx.room.Room
+import com.ashwath.ffl.data.db.AreaDao
+import com.ashwath.ffl.data.db.AssignmentDao
+import com.ashwath.ffl.data.db.FflDatabase
+import com.ashwath.ffl.data.db.LowCapacityDao
+import com.ashwath.ffl.data.db.PeriodDao
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+
+    @Provides
+    @Singleton
+    fun provideDatabase(@ApplicationContext context: Context): FflDatabase =
+        Room.databaseBuilder(context, FflDatabase::class.java, FflDatabase.NAME)
+            .build()
+
+    @Provides
+    fun provideAreaDao(db: FflDatabase): AreaDao = db.areaDao()
+
+    @Provides
+    fun providePeriodDao(db: FflDatabase): PeriodDao = db.periodDao()
+
+    @Provides
+    fun provideAssignmentDao(db: FflDatabase): AssignmentDao = db.assignmentDao()
+
+    @Provides
+    fun provideLowCapacityDao(db: FflDatabase): LowCapacityDao = db.lowCapacityDao()
+}
