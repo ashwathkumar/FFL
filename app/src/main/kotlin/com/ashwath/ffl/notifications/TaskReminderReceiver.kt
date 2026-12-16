@@ -26,9 +26,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
                 if (task != null && !task.isDone) {
                     NotificationManagerCompat.from(app).notify(
                         NotificationIds.TASK_BASE + taskId.toInt(),
-                        buildNotification(
+                        buildTaskNotification(
                             context = app,
-                            channelId = Channels.TASKS,
                             title = task.title,
                             // Notes if there are any, else the area, so the
                             // notification says what this belongs to.

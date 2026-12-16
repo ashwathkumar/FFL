@@ -3,7 +3,6 @@ package com.ashwath.ffl.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import androidx.core.app.NotificationManagerCompat
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,13 +16,11 @@ class DigestReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val digest = entryPoint.digestBuilder().build()
-                NotificationManagerCompat.from(app).notify(
-                    NotificationIds.DIGEST,
-                    buildNotification(app, Channels.DIGEST, digest.title, digest.body)
-                )
+                entryPoint.digestNotifier().post()
             } finally {
-                // Exact alarms are one-shot, so tomorrow's is set here.
+                // Exact alarms are one-shot, so tomorrow's is set here. In a
+                // finally, because losing one day's digest to a bad read beats
+                // losing every day after it too.
                 runCatching { entryPoint.reminderScheduler().rescheduleDigest() }
                 pending.finish()
             }

@@ -11,19 +11,32 @@ import com.ashwath.ffl.MainActivity
 import com.ashwath.ffl.R
 
 object Channels {
-    const val DIGEST = "digest"
+    /**
+     * A channel's importance is fixed when it is created and belongs to the
+     * user from then on, so quietening the digest takes a new channel rather
+     * than an edit to the old one. [LEGACY_DIGEST] is deleted on the way past.
+     */
+    const val DIGEST = "digest_quiet"
     const val TASKS = "task_reminders"
+
+    private const val LEGACY_DIGEST = "digest"
 
     fun create(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.deleteNotificationChannel(LEGACY_DIGEST)
         manager.createNotificationChannel(
             NotificationChannel(
                 DIGEST,
                 "Daily digest",
-                // DEFAULT, not HIGH: a summary of your own day should land
-                // quietly, not interrupt it.
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "One look at the day, at the time you choose" }
+                // LOW, not DEFAULT: this one is pinned to the shade all day, so
+                // it must never make a sound. DEFAULT still plays a tone.
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "One quiet look at the day, kept in the shade"
+                // A permanent notification would otherwise mean a permanent dot
+                // on the launcher icon.
+                setShowBadge(false)
+            }
         )
         manager.createNotificationChannel(
             NotificationChannel(
@@ -50,17 +63,39 @@ internal fun openAppIntent(context: Context): PendingIntent =
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-internal fun buildNotification(
+private fun base(
     context: Context,
     channelId: String,
     title: String,
     body: String
-): Notification =
+): NotificationCompat.Builder =
     NotificationCompat.Builder(context, channelId)
         .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(title)
         .setContentText(body)
         .setStyle(NotificationCompat.BigTextStyle().bigText(body))
         .setContentIntent(openAppIntent(context))
+
+/**
+ * Pinned, because it is a status line for the day rather than an event that
+ * happened at 7:30. Tapping it opens the app and leaves it in place.
+ *
+ * Android 14 made FLAG_ONGOING_EVENT dismissable on purpose, so a deliberate
+ * swipe still clears it. That is the platform's call to make, and re-posting
+ * it from a delete intent to win the argument would be exactly the kind of
+ * app this one is not.
+ */
+internal fun buildDigestNotification(context: Context, title: String, body: String): Notification =
+    base(context, Channels.DIGEST, title, body)
+        .setOngoing(true)
+        .setAutoCancel(false)
+        // It is rewritten whenever the day changes under it; each rewrite
+        // should be silent.
+        .setOnlyAlertOnce(true)
+        .setShowWhen(false)
+        .build()
+
+internal fun buildTaskNotification(context: Context, title: String, body: String): Notification =
+    base(context, Channels.TASKS, title, body)
         .setAutoCancel(true)
         .build()

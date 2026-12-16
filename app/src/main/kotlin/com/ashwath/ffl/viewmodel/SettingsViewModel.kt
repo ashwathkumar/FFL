@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ashwath.ffl.data.repository.DigestSettings
 import com.ashwath.ffl.data.repository.SettingsRepository
+import com.ashwath.ffl.notifications.DigestNotifier
 import com.ashwath.ffl.notifications.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,7 +16,8 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
-    private val scheduler: ReminderScheduler
+    private val scheduler: ReminderScheduler,
+    private val digestNotifier: DigestNotifier
 ) : ViewModel() {
 
     val digest: StateFlow<DigestSettings> = settingsRepository.digest
@@ -25,6 +27,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setDigestEnabled(enabled)
             scheduler.scheduleDigest(settingsRepository.currentDigest())
+            // The pin must not outlive the setting that put it there.
+            if (!enabled) digestNotifier.clear()
         }
     }
 
