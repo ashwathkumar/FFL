@@ -41,6 +41,9 @@ fun shapeOfDay(open: List<TaskWithArea>, today: Long, minute: Int): DayShape {
         val due = item.task.dueEpochDay ?: continue
         if (due > today) continue
         val repeats = item.task.repeats
+        // The query already drops these; this is the exact midnight boundary,
+        // for the half-minute before the coarser date check downstream of it
+        // has noticed that the day turned over.
         if (due < today && repeats) continue
         val start = item.task.startMinuteOfDay
         val end = item.task.endMinuteOfDay

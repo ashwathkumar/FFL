@@ -31,6 +31,15 @@ interface TaskDao {
      * Everything still to do. Bucketing into Today / Later today / Upcoming /
      * Anytime happens in the ViewModel — the volume is small, it turns on the
      * current minute, and one query keeps the joins in a single place.
+     *
+     * A repeat day that has gone by is not among it. Nobody did it, the app
+     * has decided never to show it again, and it would otherwise be carried
+     * out of the database and thrown away on every emission — of which there
+     * is one every half-minute while the screen is open, forever, for each
+     * day of every repeat anyone has ever missed.
+     *
+     * An undone one-off stays: arriving unmarked in a later day is the point
+     * of it. Only a repeat expires, because today's is the one that counts.
      */
     @Query("""
         SELECT tasks.*,
@@ -46,10 +55,13 @@ interface TaskDao {
               AND assignments.periodId = :periodId
         LEFT JOIN task_series ON task_series.id = tasks.seriesId
         WHERE tasks.completedAtMs IS NULL
+          AND (tasks.seriesId IS NULL
+               OR tasks.dueEpochDay IS NULL
+               OR tasks.dueEpochDay >= :today)
         ORDER BY tasks.dueEpochDay ASC, tasks.startMinuteOfDay ASC,
                  tasks.sortOrder ASC, tasks.createdAtMs ASC
     """)
-    fun observeOpen(periodId: Long): Flow<List<TaskWithArea>>
+    fun observeOpen(periodId: Long, today: Long): Flow<List<TaskWithArea>>
 
     /** Tasks with a reminder still ahead of them, for rescheduling after a reboot. */
     @Query("SELECT * FROM tasks WHERE completedAtMs IS NULL AND remindAtMs IS NOT NULL AND remindAtMs > :nowMs")

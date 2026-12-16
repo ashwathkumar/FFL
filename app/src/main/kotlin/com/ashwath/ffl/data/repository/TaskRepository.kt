@@ -10,7 +10,11 @@ import com.ashwath.ffl.data.model.TaskWithArea
 import com.ashwath.ffl.surfaces.AmbientSurfaces
 import com.ashwath.ffl.notifications.ReminderScheduler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
 import java.time.LocalDate
 import javax.inject.Inject
@@ -18,6 +22,9 @@ import javax.inject.Singleton
 
 /** No period open yet means no assignments to join against. */
 private const val NO_PERIOD = -1L
+
+/** How often the date is re-read while the day's tasks are being watched. */
+private const val DAY_CHECK_MS = 5 * 60 * 1000L
 
 @Singleton
 class TaskRepository @Inject constructor(
@@ -29,9 +36,26 @@ class TaskRepository @Inject constructor(
     private val surfaces: AmbientSurfaces
 ) {
 
+    /**
+     * Which day it is, re-asked while anyone is watching.
+     *
+     * Coarse on purpose: all it moves is the floor under [openTasks], and a
+     * floor a few minutes stale only lets through rows the screen discards
+     * anyway. Exactness at the stroke of midnight belongs to `shapeOfDay`,
+     * which runs on the half-minute.
+     */
+    private val today: Flow<Long> = flow {
+        while (true) {
+            emit(LocalDate.now().toEpochDay())
+            delay(DAY_CHECK_MS)
+        }
+    }.distinctUntilChanged()
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    val openTasks: Flow<List<TaskWithArea>> = periodDao.observeOpen()
-        .flatMapLatest { period -> taskDao.observeOpen(period?.id ?: NO_PERIOD) }
+    val openTasks: Flow<List<TaskWithArea>> =
+        combine(periodDao.observeOpen(), today) { period, day ->
+            (period?.id ?: NO_PERIOD) to day
+        }.flatMapLatest { (periodId, day) -> taskDao.observeOpen(periodId, day) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun doneSince(sinceMs: Long): Flow<List<TaskWithArea>> = periodDao.observeOpen()
