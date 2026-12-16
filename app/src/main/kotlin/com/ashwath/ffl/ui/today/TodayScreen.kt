@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,10 +51,22 @@ private val DayLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM
 @Composable
 fun TodayScreen(
     onOpenSettings: () -> Unit,
+    /** When something outside the app last asked for a blank task. */
+    newTaskRequest: Long = 0L,
     viewModel: TodayViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<TaskEditorTarget?>(null) }
+
+    // Survives rotation so the editor opens once per tap, not once per
+    // composition.
+    var answered by rememberSaveable { mutableStateOf(0L) }
+    LaunchedEffect(newTaskRequest) {
+        if (newTaskRequest != 0L && newTaskRequest != answered) {
+            answered = newTaskRequest
+            editing = TaskEditorTarget.New
+        }
+    }
 
     TodayContent(
         state = state,

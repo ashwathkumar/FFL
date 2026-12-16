@@ -36,10 +36,13 @@ val navItems = listOf(
 val topLevelRoutes = navItems.map { it.screen.route }.toSet()
 
 @Composable
-fun FflNavHost(navController: NavHostController) {
+fun FflNavHost(navController: NavHostController, newTaskRequest: Long = 0L) {
     NavHost(navController = navController, startDestination = Screen.Today.route) {
         composable(Screen.Today.route) {
-            TodayScreen(onOpenSettings = { navController.navigate(Screen.Settings.route) })
+            TodayScreen(
+                onOpenSettings = { navController.navigate(Screen.Settings.route) },
+                newTaskRequest = newTaskRequest
+            )
         }
         composable(Screen.Board.route) { BoardScreen() }
         composable(Screen.Settings.route) {
