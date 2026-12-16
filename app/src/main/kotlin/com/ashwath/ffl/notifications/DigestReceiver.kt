@@ -20,6 +20,8 @@ class DigestReceiver : BroadcastReceiver() {
                 // counted: a repeat only becomes rows when something asks.
                 runCatching { entryPoint.seriesMaterialiser().fill() }
                 entryPoint.digestNotifier().post()
+                // A new day on the home screen too, not just in the shade.
+                runCatching { entryPoint.ambientSurfaces().refreshWidgets() }
             } finally {
                 // Exact alarms are one-shot, so tomorrow's is set here. In a
                 // finally, because losing one day's digest to a bad read beats

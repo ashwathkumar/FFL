@@ -27,13 +27,14 @@ class BootReceiver : BroadcastReceiver() {
         if (action !in HANDLED) return
 
         val app = context.applicationContext
-        val scheduler = EntryPointAccessors
-            .fromApplication(app, ReceiverEntryPoint::class.java)
-            .reminderScheduler()
+        val entry = EntryPointAccessors.fromApplication(app, ReceiverEntryPoint::class.java)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                scheduler.rescheduleAll()
+                entry.reminderScheduler().rescheduleAll()
+                // The clock moving also changes which windows have opened, and
+                // a reboot leaves the widget showing whatever it last drew.
+                runCatching { entry.ambientSurfaces().refreshWidgets() }
             } finally {
                 pending.finish()
             }

@@ -2,6 +2,7 @@ package com.ashwath.ffl.notifications
 
 import com.ashwath.ffl.data.db.TaskDao
 import com.ashwath.ffl.data.repository.SeriesMaterialiser
+import com.ashwath.ffl.surfaces.AmbientSurfaces
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -18,4 +19,5 @@ interface ReceiverEntryPoint {
     fun reminderScheduler(): ReminderScheduler
     fun taskDao(): TaskDao
     fun seriesMaterialiser(): SeriesMaterialiser
+    fun ambientSurfaces(): AmbientSurfaces
 }

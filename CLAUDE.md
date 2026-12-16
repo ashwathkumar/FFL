@@ -26,6 +26,8 @@ down. Before adding anything that displays progress, check it against this:
   anything can be set not to count. "Brush teeth" belongs in the day without
   making the digest say nine when the day holds three.
 - "Last touched 3 days ago" is a mirror. "2/5 this week" is a scold. Same data.
+- The widget shows the list, never a count. A number on a home screen is one
+  glance away from being a score.
 
 The one legitimate nudge is an offer to **change the goal**, never a complaint
 about the gap: *"Writing is a Focus this quarter. Nothing logged in 12 days —

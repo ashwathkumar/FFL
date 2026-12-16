@@ -7,7 +7,7 @@ import com.ashwath.ffl.data.model.Task
 import com.ashwath.ffl.data.model.TaskDraft
 import com.ashwath.ffl.data.model.TaskSeries
 import com.ashwath.ffl.data.model.TaskWithArea
-import com.ashwath.ffl.notifications.DigestNotifier
+import com.ashwath.ffl.surfaces.AmbientSurfaces
 import com.ashwath.ffl.notifications.ReminderScheduler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -26,7 +26,7 @@ class TaskRepository @Inject constructor(
     private val periodDao: PeriodDao,
     private val scheduler: ReminderScheduler,
     private val materialiser: SeriesMaterialiser,
-    private val digestNotifier: DigestNotifier
+    private val surfaces: AmbientSurfaces
 ) {
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -59,7 +59,7 @@ class TaskRepository @Inject constructor(
             )
             clean.remindAtMs?.let { scheduler.scheduleTask(id, it) }
         }
-        digestNotifier.refreshIfShowing()
+        surfaces.refresh()
     }
 
     /**
@@ -112,7 +112,7 @@ class TaskRepository @Inject constructor(
         // Re-laid from scratch: the time may have moved, or been cleared.
         scheduler.cancelTask(id)
         reminder?.let { scheduler.scheduleTask(id, it) }
-        digestNotifier.refreshIfShowing()
+        surfaces.refresh()
     }
 
     suspend fun setDone(id: Long, done: Boolean) {
@@ -122,7 +122,7 @@ class TaskRepository @Inject constructor(
             scheduler.cancelTask(id)
             taskDao.clearReminder(id)
         }
-        digestNotifier.refreshIfShowing()
+        surfaces.refresh()
     }
 
     /**
@@ -141,7 +141,7 @@ class TaskRepository @Inject constructor(
             scheduler.cancelTask(id)
             taskDao.delete(id)
         }
-        digestNotifier.refreshIfShowing()
+        surfaces.refresh()
     }
 
     private suspend fun startSeries(

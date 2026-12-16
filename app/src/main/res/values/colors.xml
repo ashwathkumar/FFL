@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#1B1C1E</color>
+
+    <!-- Only the widget's picker preview uses these; the widget itself takes
+         its colours from the Compose palette so there is one source of them. -->
+    <color name="widget_surface">#FAF9F7</color>
+    <color name="widget_ink">#1B1C1E</color>
+    <color name="widget_muted">#5A5D63</color>
+    <color name="widget_focus">#B07400</color>
 </resources>

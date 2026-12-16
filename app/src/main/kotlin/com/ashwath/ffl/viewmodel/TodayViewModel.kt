@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ashwath.ffl.data.model.AreaAssignment
 import com.ashwath.ffl.data.model.TaskDraft
+import com.ashwath.ffl.data.model.shapeOfDay
 import com.ashwath.ffl.data.model.TaskWithArea
 import com.ashwath.ffl.data.model.Tier
 import com.ashwath.ffl.data.repository.CapacityRepository
@@ -73,7 +74,7 @@ class TodayViewModel @Inject constructor(
     ) { open, done, board, span, now ->
         val day = LocalDate.now().toEpochDay()
         val minute = now.hour * 60 + now.minute
-        val split = splitDay(open, day, minute)
+        val split = shapeOfDay(open, day, minute)
         TodayUiState(
             today = split.now,
             laterToday = split.later,
@@ -124,44 +125,6 @@ class TodayViewModel @Inject constructor(
     }
 }
 
-private class DaySplit(val now: List<TaskWithArea>, val later: List<TaskWithArea>)
-
-/**
- * Sorts what is dated for today or earlier into what the day holds now and what
- * it holds later on.
- *
- * Two rules do the work, and both are about not nagging:
- *
- * A repeat's missed day does not follow you around. Yesterday's 8:30 meditation
- * is gone — today's is the one that counts, and two rows saying the same thing
- * would only be a tally of what you did not do.
- *
- * A window that has closed takes its task with it, but only when another day of
- * it is coming. A one-off has no tomorrow to roll into, so it stays in the day
- * rather than quietly disappearing.
- */
-private fun splitDay(open: List<TaskWithArea>, today: Long, minute: Int): DaySplit {
-    val now = mutableListOf<TaskWithArea>()
-    val later = mutableListOf<TaskWithArea>()
-    for (item in open) {
-        val due = item.task.dueEpochDay ?: continue
-        if (due > today) continue
-        val repeats = item.task.repeats
-        if (due < today && repeats) continue
-        val start = item.task.startMinuteOfDay
-        val end = item.task.endMinuteOfDay
-        when {
-            start == null || due < today -> now += item
-            minute < start -> later += item
-            end != null && minute >= end -> if (!repeats) now += item
-            else -> now += item
-        }
-    }
-    // Anchored things first, in the order they happen; everything untimed
-    // floats underneath.
-    val byTime = compareBy<TaskWithArea>({ it.task.startMinuteOfDay ?: Int.MAX_VALUE })
-    return DaySplit(now.sortedWith(byTime), later.sortedWith(byTime))
-}
 
 /**
  * What is still ahead, with a repeat counted once.

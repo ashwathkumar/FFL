@@ -8,7 +8,7 @@ import com.ashwath.ffl.data.model.AreaAssignment
 import com.ashwath.ffl.data.model.Assignment
 import com.ashwath.ffl.data.model.Period
 import com.ashwath.ffl.data.model.Tier
-import com.ashwath.ffl.notifications.DigestNotifier
+import com.ashwath.ffl.surfaces.AmbientSurfaces
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -23,7 +23,7 @@ class PlanRepository @Inject constructor(
     private val areaDao: AreaDao,
     private val periodDao: PeriodDao,
     private val assignmentDao: AssignmentDao,
-    private val digestNotifier: DigestNotifier
+    private val surfaces: AmbientSurfaces
 ) {
 
     private val seedMutex = Mutex()
@@ -66,19 +66,19 @@ class PlanRepository @Inject constructor(
                 sortOrder = assignmentDao.maxSortOrder(period.id) + 1
             )
         )
-        digestNotifier.refreshIfShowing()
+        surfaces.refresh()
     }
 
     suspend fun renameArea(areaId: Long, name: String) {
         val area = areaDao.getById(areaId) ?: return
         areaDao.update(area.copy(name = name.trim()))
-        digestNotifier.refreshIfShowing()
+        surfaces.refresh()
     }
 
     suspend fun moveTo(areaId: Long, tier: Tier) {
         val period = ensureOpenPeriod()
         assignmentDao.setTier(period.id, areaId, tier)
-        digestNotifier.refreshIfShowing()
+        surfaces.refresh()
     }
 
     suspend fun setIntention(areaId: Long, intention: String?) {
@@ -92,6 +92,6 @@ class PlanRepository @Inject constructor(
      */
     suspend fun archiveArea(areaId: Long) {
         areaDao.archive(areaId, System.currentTimeMillis())
-        digestNotifier.refreshIfShowing()
+        surfaces.refresh()
     }
 }
