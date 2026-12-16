@@ -8,6 +8,7 @@ import com.ashwath.ffl.data.model.Assignment
 import com.ashwath.ffl.data.model.LowCapacitySpan
 import com.ashwath.ffl.data.model.Period
 import com.ashwath.ffl.data.model.Task
+import com.ashwath.ffl.data.model.TaskSeries
 
 @Database(
     entities = [
@@ -15,9 +16,10 @@ import com.ashwath.ffl.data.model.Task
         Period::class,
         Assignment::class,
         LowCapacitySpan::class,
-        Task::class
+        Task::class,
+        TaskSeries::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -27,6 +29,7 @@ abstract class FflDatabase : RoomDatabase() {
     abstract fun assignmentDao(): AssignmentDao
     abstract fun lowCapacityDao(): LowCapacityDao
     abstract fun taskDao(): TaskDao
+    abstract fun taskSeriesDao(): TaskSeriesDao
 
     companion object {
         const val NAME = "ffl.db"

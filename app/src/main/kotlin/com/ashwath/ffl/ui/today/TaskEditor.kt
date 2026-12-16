@@ -30,13 +30,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ashwath.ffl.data.model.AreaAssignment
+import com.ashwath.ffl.data.model.RepeatRule
+import com.ashwath.ffl.data.model.RepeatSpec
+import com.ashwath.ffl.data.model.TaskDraft
 import com.ashwath.ffl.data.model.TaskWithArea
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 
 sealed interface TaskEditorTarget {
     data object New : TaskEditorTarget
@@ -46,6 +53,10 @@ sealed interface TaskEditorTarget {
 private val ShortDate: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
 private val ReminderStamp: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM, h:mm a")
 private const val MILLIS_PER_DAY = 86_400_000L
+private const val ALL_WEEK = 0b111_1111
+
+/** Which end of the window a time picker is open for. */
+private enum class WindowEnd { START, FINISH }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -53,13 +64,7 @@ fun TaskEditorDialog(
     target: TaskEditorTarget,
     areas: List<AreaAssignment>,
     onDismiss: () -> Unit,
-    onSave: (
-        title: String,
-        notes: String?,
-        areaId: Long?,
-        dueEpochDay: Long?,
-        remindAtMs: Long?
-    ) -> Unit,
+    onSave: (TaskDraft) -> Unit,
     onDelete: () -> Unit
 ) {
     val existing = (target as? TaskEditorTarget.Existing)?.task
@@ -72,10 +77,19 @@ fun TaskEditorDialog(
         mutableStateOf(if (existing == null) todayEpochDay else existing.task.dueEpochDay)
     }
     var remindAt by remember { mutableStateOf(existing?.task?.remindAtMs) }
+    var startMinute by remember { mutableStateOf(existing?.task?.startMinuteOfDay) }
+    var endMinute by remember { mutableStateOf(existing?.task?.endMinuteOfDay) }
+    var repeat by remember { mutableStateOf(existing?.repeat) }
+    var remindAtStart by remember {
+        mutableStateOf(existing?.repeat != null && existing?.task?.remindAtMs != null)
+    }
 
     var pickingDue by remember { mutableStateOf(false) }
+    var pickingWindow by remember { mutableStateOf<WindowEnd?>(null) }
     var pickingReminderDay by remember { mutableStateOf(false) }
     var reminderDay by remember { mutableStateOf<LocalDate?>(null) }
+
+    val anchorDay = due?.let { LocalDate.ofEpochDay(it) } ?: LocalDate.now()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -111,7 +125,12 @@ fun TaskEditorDialog(
                     )
                     FilterChip(
                         selected = due == null,
-                        onClick = { due = null },
+                        onClick = {
+                            due = null
+                            // Nothing to repeat from, and no day for a window
+                            // to sit in.
+                            repeat = null
+                        },
                         label = { Text("Anytime") }
                     )
                 }
@@ -123,25 +142,143 @@ fun TaskEditorDialog(
                     )
                 }
 
-                Label("Remind me")
-                val currentReminder = remindAt
-                if (currentReminder == null) {
-                    TextButton(onClick = { pickingReminderDay = true }) {
-                        Text("Set a reminder")
+                Label("Time of day")
+                val start = startMinute
+                if (start == null) {
+                    TextButton(onClick = { pickingWindow = WindowEnd.START }) {
+                        Text("Any time of day")
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(
-                            onClick = { pickingReminderDay = true },
+                            onClick = { pickingWindow = WindowEnd.START },
                             modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                Instant.ofEpochMilli(currentReminder)
-                                    .atZone(ZoneId.systemDefault())
-                                    .format(ReminderStamp)
-                            )
+                        ) { Text(clockLabel(start)) }
+                        TextButton(onClick = { pickingWindow = WindowEnd.FINISH }) {
+                            Text(endMinute?.let { "until " + clockLabel(it) } ?: "Add an end")
                         }
-                        TextButton(onClick = { remindAt = null }) { Text("Clear") }
+                        TextButton(onClick = {
+                            startMinute = null
+                            endMinute = null
+                            remindAtStart = false
+                        }) { Text("Clear") }
+                    }
+                    if (endMinute != null) {
+                        Hint(
+                            "After " + clockLabel(endMinute!!) + ", this drops out of " +
+                                if (repeat != null) {
+                                    "today and comes back on its next day."
+                                } else {
+                                    "the way, but stays in the day."
+                                }
+                        )
+                    }
+                }
+
+                // A repeat needs a day to count from, so it only appears once
+                // the task has one.
+                if (due != null) {
+                    Label("Repeat")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = repeat == null,
+                            onClick = { repeat = null },
+                            label = { Text("Doesn't repeat") }
+                        )
+                        FilterChip(
+                            selected = repeat?.rule == RepeatRule.DAILY,
+                            onClick = { repeat = RepeatSpec(RepeatRule.DAILY) },
+                            label = { Text("Daily") }
+                        )
+                        FilterChip(
+                            selected = repeat?.rule == RepeatRule.WEEKLY,
+                            onClick = {
+                                repeat = RepeatSpec(
+                                    rule = RepeatRule.WEEKLY,
+                                    weekdays = 1 shl (anchorDay.dayOfWeek.value - 1)
+                                )
+                            },
+                            label = { Text("Weekly") }
+                        )
+                        FilterChip(
+                            selected = repeat?.rule == RepeatRule.MONTHLY,
+                            onClick = {
+                                repeat = RepeatSpec(
+                                    rule = RepeatRule.MONTHLY,
+                                    dayOfMonth = anchorDay.dayOfMonth
+                                )
+                            },
+                            label = { Text("Monthly") }
+                        )
+                    }
+
+                    val weekly = repeat?.takeIf { it.rule == RepeatRule.WEEKLY }
+                    if (weekly != null) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(top = 8.dp)
+                        ) {
+                            DayOfWeek.entries.forEach { day ->
+                                val bit = 1 shl (day.value - 1)
+                                FilterChip(
+                                    selected = weekly.weekdays and bit != 0,
+                                    onClick = {
+                                        val next = weekly.weekdays xor bit
+                                        // Never leave it with no day at all —
+                                        // a weekly repeat that never comes
+                                        // round is just a disappearance.
+                                        repeat = weekly.copy(
+                                            weekdays = if (next == 0) ALL_WEEK else next
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            day.getDisplayName(
+                                                TextStyle.NARROW, Locale.getDefault()
+                                            )
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    repeat?.let { Hint(repeatLabel(it)) }
+                }
+
+                Label("Remind me")
+                val currentRepeat = repeat
+                if (currentRepeat != null) {
+                    // An instant would only ever be right once. A repeat rings
+                    // at its own start, every time it comes round.
+                    if (startMinute != null) {
+                        FilterChip(
+                            selected = remindAtStart,
+                            onClick = { remindAtStart = !remindAtStart },
+                            label = { Text("At " + clockLabel(startMinute!!) + ", each time") }
+                        )
+                    } else {
+                        Hint("Give it a time of day and it can remind you then.")
+                    }
+                } else {
+                    val currentReminder = remindAt
+                    if (currentReminder == null) {
+                        TextButton(onClick = { pickingReminderDay = true }) {
+                            Text("Set a reminder")
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = { pickingReminderDay = true },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    Instant.ofEpochMilli(currentReminder)
+                                        .atZone(ZoneId.systemDefault())
+                                        .format(ReminderStamp)
+                                )
+                            }
+                            TextButton(onClick = { remindAt = null }) { Text("Clear") }
+                        }
                     }
                 }
 
@@ -165,14 +302,31 @@ fun TaskEditorDialog(
 
                 if (existing != null) {
                     TextButton(onClick = onDelete, modifier = Modifier.padding(top = 8.dp)) {
-                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                        Text(
+                            text = if (existing.task.repeats) "Delete the repeat" else "Delete",
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(title, notes.ifBlank { null }, areaId, due, remindAt) },
+                onClick = {
+                    onSave(
+                        TaskDraft(
+                            title = title,
+                            notes = notes.ifBlank { null },
+                            areaId = areaId,
+                            dueEpochDay = due,
+                            remindAtMs = remindAt,
+                            startMinuteOfDay = startMinute,
+                            endMinuteOfDay = endMinute,
+                            repeat = repeat,
+                            remindAtStart = remindAtStart
+                        )
+                    )
+                },
                 enabled = title.isNotBlank()
             ) { Text("Save") }
         },
@@ -187,7 +341,31 @@ fun TaskEditorDialog(
         )
     }
 
-    // A reminder is a day then a time, picked in that order.
+    pickingWindow?.let { which ->
+        val initial = when (which) {
+            WindowEnd.START -> startMinute ?: 8 * 60
+            WindowEnd.FINISH -> endMinute ?: ((startMinute ?: 8 * 60) + 30)
+        }
+        TimeOfDayPicker(
+            label = if (which == WindowEnd.START) "Starts at" else "Ends at",
+            initialMinute = initial,
+            onDismiss = { pickingWindow = null },
+            onPicked = { minute ->
+                when (which) {
+                    WindowEnd.START -> {
+                        startMinute = minute
+                        // Dragging the start past the end would leave a window
+                        // that closes before it opens.
+                        endMinute = endMinute?.takeIf { it > minute }
+                    }
+                    WindowEnd.FINISH -> endMinute = minute.takeIf { it > (startMinute ?: 0) }
+                }
+                pickingWindow = null
+            }
+        )
+    }
+
+    // A one-off reminder is a day then a time, picked in that order.
     if (pickingReminderDay) {
         DayPicker(
             initialEpochDay = remindAt
@@ -204,28 +382,45 @@ fun TaskEditorDialog(
     if (pendingDay != null) {
         val existingTime = remindAt
             ?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime() }
-        val timeState = rememberTimePickerState(
-            initialHour = existingTime?.hour ?: 9,
-            initialMinute = existingTime?.minute ?: 0,
-            is24Hour = false
-        )
-        AlertDialog(
-            onDismissRequest = { reminderDay = null },
-            title = { Text("Reminder time") },
-            text = { TimePicker(state = timeState) },
-            confirmButton = {
-                TextButton(onClick = {
-                    remindAt = LocalDateTime.of(pendingDay, java.time.LocalTime.of(
-                        timeState.hour, timeState.minute
-                    )).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    reminderDay = null
-                }) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { reminderDay = null }) { Text("Cancel") }
+        TimeOfDayPicker(
+            label = "Reminder time",
+            initialMinute = existingTime?.let { minuteOfDay(it) } ?: (9 * 60),
+            onDismiss = { reminderDay = null },
+            onPicked = { minute ->
+                remindAt = LocalDateTime.of(pendingDay, timeOfDay(minute))
+                    .atZone(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+                reminderDay = null
             }
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeOfDayPicker(
+    label: String,
+    initialMinute: Int,
+    onDismiss: () -> Unit,
+    onPicked: (Int) -> Unit
+) {
+    val state = rememberTimePickerState(
+        initialHour = initialMinute / 60,
+        initialMinute = initialMinute % 60,
+        is24Hour = false
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(label) },
+        text = { TimePicker(state = state) },
+        confirmButton = {
+            TextButton(onClick = {
+                onPicked(minuteOfDay(LocalTime.of(state.hour, state.minute)))
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -262,5 +457,15 @@ private fun Label(text: String) {
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 16.dp, bottom = 6.dp)
+    )
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp)
     )
 }

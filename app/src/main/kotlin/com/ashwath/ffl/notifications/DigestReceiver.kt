@@ -16,6 +16,9 @@ class DigestReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                // The day the digest is about has to exist before it can be
+                // counted: a repeat only becomes rows when something asks.
+                runCatching { entryPoint.seriesMaterialiser().fill() }
                 entryPoint.digestNotifier().post()
             } finally {
                 // Exact alarms are one-shot, so tomorrow's is set here. In a

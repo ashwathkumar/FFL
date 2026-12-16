@@ -28,21 +28,26 @@ interface TaskDao {
     suspend fun setCompleted(id: Long, completedAtMs: Long?)
 
     /**
-     * Everything still to do. Bucketing into Today / Upcoming / Anytime happens
-     * in the ViewModel — the volume is small and one query keeps the period
-     * join in a single place.
+     * Everything still to do. Bucketing into Today / Later today / Upcoming /
+     * Anytime happens in the ViewModel — the volume is small, it turns on the
+     * current minute, and one query keeps the joins in a single place.
      */
     @Query("""
         SELECT tasks.*,
                areas.name AS areaName,
-               assignments.tier AS areaTier
+               assignments.tier AS areaTier,
+               task_series.rule AS seriesRule,
+               task_series.weekdays AS seriesWeekdays,
+               task_series.dayOfMonth AS seriesDayOfMonth
         FROM tasks
         LEFT JOIN areas ON areas.id = tasks.areaId
         LEFT JOIN assignments
                ON assignments.areaId = tasks.areaId
               AND assignments.periodId = :periodId
+        LEFT JOIN task_series ON task_series.id = tasks.seriesId
         WHERE tasks.completedAtMs IS NULL
-        ORDER BY tasks.dueEpochDay ASC, tasks.sortOrder ASC, tasks.createdAtMs ASC
+        ORDER BY tasks.dueEpochDay ASC, tasks.startMinuteOfDay ASC,
+                 tasks.sortOrder ASC, tasks.createdAtMs ASC
     """)
     fun observeOpen(periodId: Long): Flow<List<TaskWithArea>>
 
@@ -50,7 +55,21 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE completedAtMs IS NULL AND remindAtMs IS NOT NULL AND remindAtMs > :nowMs")
     suspend fun getPendingReminders(nowMs: Long): List<Task>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE completedAtMs IS NULL AND dueEpochDay IS NOT NULL AND dueEpochDay <= :day")
+    /**
+     * How much the day holds, for the digest.
+     *
+     * Every one of the day's occurrences counts, whatever time window it sits
+     * in — a 7:30 digest that said "nothing scheduled" because the morning's
+     * windows had not opened yet would simply be wrong. Earlier days only carry
+     * forward if they are not part of a repeat; a repeat's missed day does not
+     * follow you around.
+     */
+    @Query("""
+        SELECT COUNT(*) FROM tasks
+        WHERE completedAtMs IS NULL
+          AND dueEpochDay IS NOT NULL
+          AND (dueEpochDay = :day OR (dueEpochDay < :day AND seriesId IS NULL))
+    """)
     suspend fun countDueBy(day: Long): Int
 
     /** The area a task is tagged with, for giving a reminder some context. */
@@ -60,16 +79,44 @@ interface TaskDao {
     @Query("UPDATE tasks SET remindAtMs = NULL WHERE id = :id")
     suspend fun clearReminder(id: Long)
 
+    /** Days a series already has a row for, so filling never doubles up. */
+    @Query("SELECT dueEpochDay FROM tasks WHERE seriesId = :seriesId AND dueEpochDay >= :fromDay")
+    suspend fun occurrenceDaysFor(seriesId: Long, fromDay: Long): List<Long>
+
+    /** Open occurrences from [fromDay] on, for carrying an edit forward. */
+    @Query("""
+        SELECT * FROM tasks
+        WHERE seriesId = :seriesId AND completedAtMs IS NULL AND dueEpochDay >= :fromDay
+    """)
+    suspend fun openOccurrencesFrom(seriesId: Long, fromDay: Long): List<Task>
+
+    @Query("""
+        DELETE FROM tasks
+        WHERE seriesId = :seriesId AND completedAtMs IS NULL AND dueEpochDay >= :fromDay
+    """)
+    suspend fun deleteOpenOccurrencesFrom(seriesId: Long, fromDay: Long)
+
+    /**
+     * Cuts finished days loose from a series that is going away, so what you
+     * did keeps its place even when the repeat does not.
+     */
+    @Query("UPDATE tasks SET seriesId = NULL WHERE seriesId = :seriesId")
+    suspend fun detachFromSeries(seriesId: Long)
+
     /** What you finished since [sinceMs] — the day's mirror, not a score. */
     @Query("""
         SELECT tasks.*,
                areas.name AS areaName,
-               assignments.tier AS areaTier
+               assignments.tier AS areaTier,
+               task_series.rule AS seriesRule,
+               task_series.weekdays AS seriesWeekdays,
+               task_series.dayOfMonth AS seriesDayOfMonth
         FROM tasks
         LEFT JOIN areas ON areas.id = tasks.areaId
         LEFT JOIN assignments
                ON assignments.areaId = tasks.areaId
               AND assignments.periodId = :periodId
+        LEFT JOIN task_series ON task_series.id = tasks.seriesId
         WHERE tasks.completedAtMs >= :sinceMs
         ORDER BY tasks.completedAtMs DESC
     """)

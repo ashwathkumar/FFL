@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -67,12 +68,11 @@ fun TodayScreen(
             target = target,
             areas = state.boardAreas,
             onDismiss = { editing = null },
-            onSave = { title, notes, areaId, due, remindAt ->
+            onSave = { draft ->
                 when (target) {
-                    TaskEditorTarget.New -> viewModel.add(title, notes, areaId, due, remindAt)
-                    is TaskEditorTarget.Existing -> viewModel.update(
-                        target.task.task.id, title, notes, areaId, due, remindAt
-                    )
+                    TaskEditorTarget.New -> viewModel.add(draft)
+                    is TaskEditorTarget.Existing ->
+                        viewModel.update(target.task.task.id, draft)
                 }
                 editing = null
             },
@@ -136,11 +136,15 @@ private fun TodayContent(
                 return@LazyColumn
             }
 
-            if (state.today.isEmpty()) {
+            if (state.today.isEmpty() && state.laterToday.isEmpty()) {
                 item(key = "nothing-today") { NothingToday() }
             } else {
                 section("Today", state.today, onOpen, onToggle)
             }
+
+            // Still part of the day, just not yet. Hiding it until its window
+            // opened would mean a morning plan that shows nothing.
+            section("Later today", state.laterToday, onOpen, onToggle)
 
             collapsibleSection(
                 title = "Upcoming",
@@ -282,17 +286,33 @@ private fun TaskRow(
                         add(LocalDate.ofEpochDay(it).format(DayLabel))
                     }
                 }
+                windowLabel(task.task.startMinuteOfDay, task.task.endMinuteOfDay)
+                    ?.let { add(it) }
                 task.areaName?.let { add(it) }
             }
-            if (bits.isNotEmpty()) {
-                Text(
-                    text = bits.joinToString(" · "),
-                    style = MaterialTheme.typography.labelMedium,
-                    // A task wears the colour of the tier its area sits in, so a
-                    // glance at the day says where the day is going.
-                    color = task.tier?.let { tierColors.accent(it) }
-                        ?: MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            if (bits.isNotEmpty() || task.task.repeats) {
+                // A task wears the colour of the tier its area sits in, so a
+                // glance at the day says where the day is going.
+                val tint = task.tier?.let { tierColors.accent(it) }
+                    ?: MaterialTheme.colorScheme.onSurfaceVariant
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (task.task.repeats) {
+                        Icon(
+                            imageVector = Icons.Outlined.Repeat,
+                            contentDescription = "Repeats",
+                            tint = tint,
+                            modifier = Modifier
+                                .size(13.dp)
+                                .padding(end = 1.dp)
+                        )
+                        Spacer(Modifier.size(4.dp))
+                    }
+                    Text(
+                        text = bits.joinToString(" · "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tint
+                    )
+                }
             }
         }
     }

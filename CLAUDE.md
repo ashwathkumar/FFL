@@ -16,6 +16,10 @@ down. Before adding anything that displays progress, check it against this:
 - No red for a miss. Red is for destructive actions only.
 - Nothing is ever "late" or "overdue". Undone work from an earlier day simply
   arrives in Today, unmarked. You already know; saying it again only stings.
+- A repeat is the exception, in the same spirit: a missed day of it is gone
+  rather than doubled up in Today, because today's is the one that counts. A
+  windowed task is in the day from the start (Later today), not hidden until
+  its window opens — a plan you cannot see at 8:00 is not a plan.
 - The digest reports, never grades: how many tasks are waiting and what you
   said matters. No "you completed 2 of 5 yesterday".
 - "Last touched 3 days ago" is a mirror. "2/5 this week" is a scold. Same data.
