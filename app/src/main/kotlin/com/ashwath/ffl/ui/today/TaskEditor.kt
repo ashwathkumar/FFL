@@ -83,6 +83,7 @@ fun TaskEditorDialog(
     var remindAtStart by remember {
         mutableStateOf(existing?.repeat != null && existing?.task?.remindAtMs != null)
     }
+    var counts by remember { mutableStateOf(existing?.task?.countsTowardDay != false) }
 
     var pickingDue by remember { mutableStateOf(false) }
     var pickingWindow by remember { mutableStateOf<WindowEnd?>(null) }
@@ -282,6 +283,19 @@ fun TaskEditorDialog(
                     }
                 }
 
+                Label("The day's count")
+                FilterChip(
+                    selected = counts,
+                    onClick = { counts = !counts },
+                    label = { Text(if (counts) "Counts toward today" else "Not counted") }
+                )
+                if (!counts) {
+                    Hint(
+                        "Still in the day — it just stops adding to the number the " +
+                            "digest reports. For the baseline you keep anyway."
+                    )
+                }
+
                 if (areas.isNotEmpty()) {
                     Label("Area")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -323,7 +337,8 @@ fun TaskEditorDialog(
                             startMinuteOfDay = startMinute,
                             endMinuteOfDay = endMinute,
                             repeat = repeat,
-                            remindAtStart = remindAtStart
+                            remindAtStart = remindAtStart,
+                            countsTowardDay = counts
                         )
                     )
                 },

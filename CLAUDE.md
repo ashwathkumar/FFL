@@ -22,6 +22,9 @@ down. Before adding anything that displays progress, check it against this:
   its window opens — a plan you cannot see at 8:00 is not a plan.
 - The digest reports, never grades: how many tasks are waiting and what you
   said matters. No "you completed 2 of 5 yesterday".
+- A count inflated by the baseline is a count that stops meaning anything, so
+  anything can be set not to count. "Brush teeth" belongs in the day without
+  making the digest say nine when the day holds three.
 - "Last touched 3 days ago" is a mirror. "2/5 this week" is a scold. Same data.
 
 The one legitimate nudge is an offer to **change the goal**, never a complaint

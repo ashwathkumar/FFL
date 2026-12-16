@@ -1,5 +1,6 @@
 package com.ashwath.ffl.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -50,7 +51,16 @@ data class Task(
     /** Minute of day the window opens. Null means the task has no time. */
     val startMinuteOfDay: Int? = null,
     /** Minute of day it closes. Null with a start means the rest of the day. */
-    val endMinuteOfDay: Int? = null
+    val endMinuteOfDay: Int? = null,
+    /**
+     * Whether this is part of how much the day holds.
+     *
+     * Brushing your teeth at night is a real thing you do and belongs in the
+     * day, but counting it would inflate every digest with the baseline you
+     * keep anyway. Off, it still shows up; it just stops being a number.
+     */
+    @ColumnInfo(defaultValue = "1")
+    val countsTowardDay: Boolean = true
 ) {
     val isDone: Boolean get() = completedAtMs != null
 
@@ -97,5 +107,6 @@ data class TaskDraft(
     val endMinuteOfDay: Int? = null,
     val repeat: RepeatSpec? = null,
     /** For a repeat: ring at the window's start, every time it comes round. */
-    val remindAtStart: Boolean = false
+    val remindAtStart: Boolean = false,
+    val countsTowardDay: Boolean = true
 )

@@ -67,7 +67,8 @@ class SeriesMaterialiser @Inject constructor(
                         remindAtMs = remindAt,
                         seriesId = series.id,
                         startMinuteOfDay = series.startMinuteOfDay,
-                        endMinuteOfDay = series.endMinuteOfDay
+                        endMinuteOfDay = series.endMinuteOfDay,
+                        countsTowardDay = series.countsTowardDay
                     )
                 )
                 remindAt?.let { scheduler.scheduleTask(id, it) }

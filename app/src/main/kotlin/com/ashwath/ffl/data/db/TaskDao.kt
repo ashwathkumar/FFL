@@ -63,10 +63,14 @@ interface TaskDao {
      * windows had not opened yet would simply be wrong. Earlier days only carry
      * forward if they are not part of a repeat; a repeat's missed day does not
      * follow you around.
+     *
+     * What you asked not to count never counts. The baseline you keep anyway
+     * belongs in the day without padding the number reported back to you.
      */
     @Query("""
         SELECT COUNT(*) FROM tasks
         WHERE completedAtMs IS NULL
+          AND countsTowardDay = 1
           AND dueEpochDay IS NOT NULL
           AND (dueEpochDay = :day OR (dueEpochDay < :day AND seriesId IS NULL))
     """)

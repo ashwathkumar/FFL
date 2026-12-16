@@ -1,5 +1,6 @@
 package com.ashwath.ffl.data.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -67,6 +68,8 @@ data class TaskSeries(
     /** Minute of day it closes. Null with a start means the rest of the day. */
     val endMinuteOfDay: Int? = null,
     val remindAtStart: Boolean = false,
+    @ColumnInfo(defaultValue = "1")
+    val countsTowardDay: Boolean = true,
     val filledThroughEpochDay: Long,
     val createdAtMs: Long = System.currentTimeMillis()
 ) {

@@ -53,7 +53,8 @@ class TaskRepository @Inject constructor(
                     dueEpochDay = clean.dueEpochDay,
                     remindAtMs = clean.remindAtMs,
                     startMinuteOfDay = clean.startMinuteOfDay,
-                    endMinuteOfDay = clean.endMinuteOfDay
+                    endMinuteOfDay = clean.endMinuteOfDay,
+                    countsTowardDay = clean.countsTowardDay
                 )
             )
             clean.remindAtMs?.let { scheduler.scheduleTask(id, it) }
@@ -104,7 +105,8 @@ class TaskRepository @Inject constructor(
                 dueEpochDay = clean.dueEpochDay,
                 remindAtMs = reminder,
                 startMinuteOfDay = clean.startMinuteOfDay,
-                endMinuteOfDay = clean.endMinuteOfDay
+                endMinuteOfDay = clean.endMinuteOfDay,
+                countsTowardDay = clean.countsTowardDay
             )
         )
         // Re-laid from scratch: the time may have moved, or been cleared.
@@ -160,6 +162,7 @@ class TaskRepository @Inject constructor(
                 startMinuteOfDay = draft.startMinuteOfDay,
                 endMinuteOfDay = draft.endMinuteOfDay,
                 remindAtStart = draft.remindAtStart && draft.startMinuteOfDay != null,
+                countsTowardDay = draft.countsTowardDay,
                 // The first day is still to be written, unless a row for it is
                 // already here and being adopted.
                 filledThroughEpochDay = if (adopting != null) from else from - 1
@@ -189,7 +192,8 @@ class TaskRepository @Inject constructor(
             dayOfMonth = repeat.dayOfMonth,
             startMinuteOfDay = draft.startMinuteOfDay,
             endMinuteOfDay = draft.endMinuteOfDay,
-            remindAtStart = draft.remindAtStart && draft.startMinuteOfDay != null
+            remindAtStart = draft.remindAtStart && draft.startMinuteOfDay != null,
+            countsTowardDay = draft.countsTowardDay
         )
         seriesDao.update(updated)
 
@@ -214,6 +218,7 @@ class TaskRepository @Inject constructor(
                         areaId = updated.areaId,
                         startMinuteOfDay = updated.startMinuteOfDay,
                         endMinuteOfDay = updated.endMinuteOfDay,
+                        countsTowardDay = updated.countsTowardDay,
                         remindAtMs = remindAt
                     )
                 )

@@ -76,3 +76,19 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         )
     }
 }
+
+/**
+ * Lets a task sit in the day without adding to its count.
+ *
+ * Defaults to 1, so nothing already written down quietly stops counting.
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `tasks` ADD COLUMN `countsTowardDay` INTEGER NOT NULL DEFAULT 1"
+        )
+        db.execSQL(
+            "ALTER TABLE `task_series` ADD COLUMN `countsTowardDay` INTEGER NOT NULL DEFAULT 1"
+        )
+    }
+}

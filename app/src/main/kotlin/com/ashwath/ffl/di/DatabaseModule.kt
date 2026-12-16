@@ -9,6 +9,7 @@ import com.ashwath.ffl.data.db.LowCapacityDao
 import com.ashwath.ffl.data.db.MIGRATION_1_2
 import com.ashwath.ffl.data.db.MIGRATION_2_3
 import com.ashwath.ffl.data.db.MIGRATION_3_4
+import com.ashwath.ffl.data.db.MIGRATION_4_5
 import com.ashwath.ffl.data.db.PeriodDao
 import com.ashwath.ffl.data.db.TaskDao
 import com.ashwath.ffl.data.db.TaskSeriesDao
@@ -27,7 +28,9 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): FflDatabase =
         Room.databaseBuilder(context, FflDatabase::class.java, FflDatabase.NAME)
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(
+                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5
+            )
             .build()
 
     @Provides
