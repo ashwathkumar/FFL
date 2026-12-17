@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.ashwath.ffl.data.db.AreaDao
 import com.ashwath.ffl.data.db.AssignmentDao
+import com.ashwath.ffl.data.db.BackupDao
 import com.ashwath.ffl.data.db.FflDatabase
 import com.ashwath.ffl.data.db.LowCapacityDao
 import com.ashwath.ffl.data.db.MIGRATION_1_2
@@ -50,4 +51,7 @@ object DatabaseModule {
 
     @Provides
     fun provideTaskSeriesDao(db: FflDatabase): TaskSeriesDao = db.taskSeriesDao()
+
+    @Provides
+    fun provideBackupDao(db: FflDatabase): BackupDao = db.backupDao()
 }

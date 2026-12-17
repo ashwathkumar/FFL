@@ -30,6 +30,7 @@ abstract class FflDatabase : RoomDatabase() {
     abstract fun lowCapacityDao(): LowCapacityDao
     abstract fun taskDao(): TaskDao
     abstract fun taskSeriesDao(): TaskSeriesDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val NAME = "ffl.db"

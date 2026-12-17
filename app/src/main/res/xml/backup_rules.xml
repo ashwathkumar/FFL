@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What Android's own backup carries, on API 31 and up.
+
+  Only the app's own JSON snapshot, and deliberately so. The database is left
+  out because a copy of it can be taken mid-write, complete with a write-ahead
+  log that has not been folded in; the snapshot is written in one go and is
+  plain text. Preferences are left out because the handful that matter are in
+  the snapshot too, and because their absence on a restored phone is the
+  signal the app uses to notice it should read the snapshot back.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="backup/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="backup/" />
+    </device-transfer>
+</data-extraction-rules>

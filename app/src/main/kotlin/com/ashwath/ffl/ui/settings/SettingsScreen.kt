@@ -3,10 +3,14 @@ package com.ashwath.ffl.ui.settings
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -51,7 +55,11 @@ fun SettingsScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         SlimTopBar(title = "Settings", onBack = onBack)
 
-        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 0.dp)
+        ) {
             SectionLabel("Morning digest")
             Text(
                 text = "One notification at the time you pick: how many tasks are " +
@@ -121,6 +129,10 @@ fun SettingsScreen(
                     }
                 )
             }
+
+            DataSection()
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 
@@ -162,7 +174,7 @@ private fun TimePickerDialog(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(
         text = text.uppercase(),
         style = MaterialTheme.typography.labelMedium,
