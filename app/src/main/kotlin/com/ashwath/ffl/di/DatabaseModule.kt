@@ -11,8 +11,10 @@ import com.ashwath.ffl.data.db.MIGRATION_1_2
 import com.ashwath.ffl.data.db.MIGRATION_2_3
 import com.ashwath.ffl.data.db.MIGRATION_3_4
 import com.ashwath.ffl.data.db.MIGRATION_4_5
+import com.ashwath.ffl.data.db.MIGRATION_5_6
 import com.ashwath.ffl.data.db.PeriodDao
 import com.ashwath.ffl.data.db.TaskDao
+import com.ashwath.ffl.data.db.TaskListDao
 import com.ashwath.ffl.data.db.TaskSeriesDao
 import dagger.Module
 import dagger.Provides
@@ -30,7 +32,8 @@ object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): FflDatabase =
         Room.databaseBuilder(context, FflDatabase::class.java, FflDatabase.NAME)
             .addMigrations(
-                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5
+                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+                MIGRATION_5_6
             )
             .build()
 
@@ -51,6 +54,9 @@ object DatabaseModule {
 
     @Provides
     fun provideTaskSeriesDao(db: FflDatabase): TaskSeriesDao = db.taskSeriesDao()
+
+    @Provides
+    fun provideTaskListDao(db: FflDatabase): TaskListDao = db.taskListDao()
 
     @Provides
     fun provideBackupDao(db: FflDatabase): BackupDao = db.backupDao()

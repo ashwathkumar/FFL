@@ -33,7 +33,9 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.SET_NULL
         )
     ],
-    indices = [Index("areaId"), Index("dueEpochDay"), Index("seriesId")]
+    indices = [
+        Index("areaId"), Index("dueEpochDay"), Index("seriesId"), Index("listId")
+    ]
 )
 data class Task(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -60,11 +62,32 @@ data class Task(
      * keep anyway. Off, it still shows up; it just stops being a number.
      */
     @ColumnInfo(defaultValue = "1")
-    val countsTowardDay: Boolean = true
+    val countsTowardDay: Boolean = true,
+    /** The persistent list this belongs to, if it came from one. */
+    val listId: Long? = null,
+    /**
+     * With no date, whether this belongs in Anytime.
+     *
+     * It only means anything for an undated task, and it is the whole
+     * difference between the two kinds of those. A loose one is always true —
+     * Anytime is where it lives, and a false here would leave it visible
+     * nowhere at all. One written inside a list starts false, which is the
+     * point of a list: somewhere to put forty things without forty things
+     * arriving in the bucket you keep for what you might pick up today.
+     *
+     * Saying "Anytime" to a list task sets it true, and then it is in both.
+     */
+    @ColumnInfo(defaultValue = "1")
+    val anytime: Boolean = true
 ) {
     val isDone: Boolean get() = completedAtMs != null
 
     val repeats: Boolean get() = seriesId != null
+
+    val inList: Boolean get() = listId != null
+
+    /** Whether this turns up anywhere other than the list it belongs to. */
+    val showsOutsideItsList: Boolean get() = dueEpochDay != null || anytime
 }
 
 /**
@@ -82,7 +105,9 @@ data class TaskWithArea(
     val areaTier: String?,
     val seriesRule: String? = null,
     val seriesWeekdays: Int? = null,
-    val seriesDayOfMonth: Int? = null
+    val seriesDayOfMonth: Int? = null,
+    /** The list it came from, so a dated one can say where it belongs. */
+    val listName: String? = null
 ) {
     val tier: Tier?
         get() = areaTier?.let { runCatching { Tier.valueOf(it) }.getOrNull() }
@@ -108,5 +133,14 @@ data class TaskDraft(
     val repeat: RepeatSpec? = null,
     /** For a repeat: ring at the window's start, every time it comes round. */
     val remindAtStart: Boolean = false,
-    val countsTowardDay: Boolean = true
+    val countsTowardDay: Boolean = true,
+    val listId: Long? = null,
+    /**
+     * Whether an undated task belongs in Anytime.
+     *
+     * Forced true for anything with no list, since the alternative is a task
+     * that exists on no screen. The editor only offers the choice where it is
+     * a real one.
+     */
+    val anytime: Boolean = true
 )

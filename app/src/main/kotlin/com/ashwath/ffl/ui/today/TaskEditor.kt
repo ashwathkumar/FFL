@@ -65,16 +65,46 @@ fun TaskEditorDialog(
     areas: List<AreaAssignment>,
     onDismiss: () -> Unit,
     onSave: (TaskDraft) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    /**
+     * The list this editor was opened inside, if it was.
+     *
+     * It changes two things. A new task starts in no when-bucket at all,
+     * which is what a list is for, and the repeat controls go away: a repeat
+     * is something the day brings round rather than a body of work to get
+     * through, and a daily one would put a row in its list for every day of
+     * its life.
+     */
+    openedInList: Long? = null
 ) {
     val existing = (target as? TaskEditorTarget.Existing)?.task
     val todayEpochDay = LocalDate.now().toEpochDay()
+    // Carried through whether or not this editor shows anything about it, so
+    // that editing a list task from the day does not quietly orphan it.
+    val listId = existing?.task?.listId ?: openedInList
 
     var title by remember { mutableStateOf(existing?.task?.title.orEmpty()) }
     var notes by remember { mutableStateOf(existing?.task?.notes.orEmpty()) }
     var areaId by remember { mutableStateOf(existing?.task?.areaId) }
     var due by remember {
-        mutableStateOf(if (existing == null) todayEpochDay else existing.task.dueEpochDay)
+        mutableStateOf(
+            when {
+                existing != null -> existing.task.dueEpochDay
+                // Something written into a list belongs to the list until
+                // you say otherwise. Defaulting it to today would put the
+                // whole project in the day, one item at a time.
+                listId != null -> null
+                else -> todayEpochDay
+            }
+        )
+    }
+    var anytime by remember {
+        mutableStateOf(
+            when {
+                existing != null -> existing.task.anytime
+                else -> listId == null
+            }
+        )
     }
     var remindAt by remember { mutableStateOf(existing?.task?.remindAtMs) }
     var startMinute by remember { mutableStateOf(existing?.task?.startMinuteOfDay) }
@@ -113,7 +143,21 @@ fun TaskEditorDialog(
                 )
 
                 Label("When")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (listId != null) {
+                        // The default for anything in a list, and the state
+                        // the other three are an escape from: in the list,
+                        // and nowhere else.
+                        FilterChip(
+                            selected = due == null && !anytime,
+                            onClick = {
+                                due = null
+                                anytime = false
+                                repeat = null
+                            },
+                            label = { Text("Just the list") }
+                        )
+                    }
                     FilterChip(
                         selected = due == todayEpochDay,
                         onClick = { due = todayEpochDay },
@@ -125,9 +169,10 @@ fun TaskEditorDialog(
                         label = { Text("Tomorrow") }
                     )
                     FilterChip(
-                        selected = due == null,
+                        selected = due == null && anytime,
                         onClick = {
                             due = null
+                            anytime = true
                             // Nothing to repeat from, and no day for a window
                             // to sit in.
                             repeat = null
@@ -177,8 +222,9 @@ fun TaskEditorDialog(
                 }
 
                 // A repeat needs a day to count from, so it only appears once
-                // the task has one.
-                if (due != null) {
+                // the task has one — and never inside a list, where every
+                // day of it would be another row in the list.
+                if (due != null && listId == null) {
                     Label("Repeat")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
@@ -338,7 +384,9 @@ fun TaskEditorDialog(
                             endMinuteOfDay = endMinute,
                             repeat = repeat,
                             remindAtStart = remindAtStart,
-                            countsTowardDay = counts
+                            countsTowardDay = counts,
+                            listId = listId,
+                            anytime = anytime
                         )
                     )
                 },

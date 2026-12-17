@@ -208,6 +208,7 @@ private fun countLine(pending: PendingRestore): String {
         add(plural(pending.areas, "area", "areas"))
         add(plural(pending.tasks, "task", "tasks"))
         if (pending.repeats > 0) add(plural(pending.repeats, "repeat", "repeats"))
+        if (pending.lists > 0) add(plural(pending.lists, "list", "lists"))
     }
     return when (parts.size) {
         1 -> parts[0]

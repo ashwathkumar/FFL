@@ -9,6 +9,7 @@ import com.ashwath.ffl.data.model.Assignment
 import com.ashwath.ffl.data.model.LowCapacitySpan
 import com.ashwath.ffl.data.model.Period
 import com.ashwath.ffl.data.model.Task
+import com.ashwath.ffl.data.model.TaskList
 import com.ashwath.ffl.data.model.TaskSeries
 
 /**
@@ -36,6 +37,9 @@ abstract class BackupDao {
     @Query("SELECT * FROM task_series ORDER BY id")
     abstract suspend fun series(): List<TaskSeries>
 
+    @Query("SELECT * FROM task_lists ORDER BY id")
+    abstract suspend fun lists(): List<TaskList>
+
     @Query("SELECT * FROM tasks ORDER BY id")
     abstract suspend fun tasks(): List<Task>
 
@@ -45,8 +49,10 @@ abstract class BackupDao {
     @Insert abstract suspend fun insertLowCapacitySpans(rows: List<LowCapacitySpan>)
     @Insert abstract suspend fun insertSeries(rows: List<TaskSeries>)
     @Insert abstract suspend fun insertTasks(rows: List<Task>)
+    @Insert abstract suspend fun insertLists(rows: List<TaskList>)
 
     @Query("DELETE FROM tasks") abstract suspend fun clearTasks()
+    @Query("DELETE FROM task_lists") abstract suspend fun clearLists()
     @Query("DELETE FROM task_series") abstract suspend fun clearSeries()
     @Query("DELETE FROM assignments") abstract suspend fun clearAssignments()
     @Query("DELETE FROM low_capacity_spans") abstract suspend fun clearLowCapacitySpans()
@@ -70,6 +76,7 @@ abstract class BackupDao {
     @Transaction
     open suspend fun replaceAll(snapshot: BackupRows) {
         clearTasks()
+        clearLists()
         clearSeries()
         clearAssignments()
         clearLowCapacitySpans()
@@ -81,6 +88,7 @@ abstract class BackupDao {
         insertAssignments(snapshot.assignments)
         insertLowCapacitySpans(snapshot.lowCapacitySpans)
         insertSeries(snapshot.series)
+        insertLists(snapshot.lists)
         insertTasks(snapshot.tasks)
     }
 
@@ -91,6 +99,7 @@ abstract class BackupDao {
         assignments = assignments(),
         lowCapacitySpans = lowCapacitySpans(),
         series = series(),
+        lists = lists(),
         tasks = tasks()
     )
 
@@ -103,7 +112,8 @@ abstract class BackupDao {
     @Transaction
     open suspend fun looksUntouched(): Boolean =
         areas().isEmpty() && tasks().isEmpty() && series().isEmpty() &&
-            lowCapacitySpans().isEmpty() && periods().none { it.closedAtMs != null }
+            lists().isEmpty() && lowCapacitySpans().isEmpty() &&
+            periods().none { it.closedAtMs != null }
 }
 
 /** Every table at one moment, in dependency order. */
@@ -113,9 +123,11 @@ data class BackupRows(
     val assignments: List<Assignment> = emptyList(),
     val lowCapacitySpans: List<LowCapacitySpan> = emptyList(),
     val series: List<TaskSeries> = emptyList(),
+    val lists: List<TaskList> = emptyList(),
     val tasks: List<Task> = emptyList()
 ) {
     val isEmpty: Boolean
         get() = areas.isEmpty() && periods.isEmpty() && assignments.isEmpty() &&
-            lowCapacitySpans.isEmpty() && series.isEmpty() && tasks.isEmpty()
+            lowCapacitySpans.isEmpty() && series.isEmpty() && lists.isEmpty() &&
+            tasks.isEmpty()
 }

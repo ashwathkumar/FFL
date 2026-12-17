@@ -92,3 +92,33 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         )
     }
 }
+
+/**
+ * Adds persistent lists.
+ *
+ * `tasks.listId` carries no foreign key, for the same reason `seriesId` does
+ * not: SQLite will not add a constraint to an existing table, and copying the
+ * whole of `tasks` to gain one would buy nothing `ListRepository` does not
+ * already do by hand when a list is deleted.
+ *
+ * `anytime` defaults to 1, which is what every row written before today meant
+ * by having no date. Only tasks made inside a list start at 0, and that is
+ * the whole difference between a list and the Anytime bucket.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `task_lists` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `name` TEXT NOT NULL,
+                `sortOrder` INTEGER NOT NULL,
+                `createdAtMs` INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `listId` INTEGER")
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `anytime` INTEGER NOT NULL DEFAULT 1")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_listId` ON `tasks` (`listId`)")
+    }
+}

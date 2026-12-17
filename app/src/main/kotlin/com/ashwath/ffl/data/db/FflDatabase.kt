@@ -8,6 +8,7 @@ import com.ashwath.ffl.data.model.Assignment
 import com.ashwath.ffl.data.model.LowCapacitySpan
 import com.ashwath.ffl.data.model.Period
 import com.ashwath.ffl.data.model.Task
+import com.ashwath.ffl.data.model.TaskList
 import com.ashwath.ffl.data.model.TaskSeries
 
 @Database(
@@ -17,9 +18,10 @@ import com.ashwath.ffl.data.model.TaskSeries
         Assignment::class,
         LowCapacitySpan::class,
         Task::class,
-        TaskSeries::class
+        TaskSeries::class,
+        TaskList::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -30,6 +32,7 @@ abstract class FflDatabase : RoomDatabase() {
     abstract fun lowCapacityDao(): LowCapacityDao
     abstract fun taskDao(): TaskDao
     abstract fun taskSeriesDao(): TaskSeriesDao
+    abstract fun taskListDao(): TaskListDao
     abstract fun backupDao(): BackupDao
 
     companion object {

@@ -19,7 +19,8 @@ data class PendingRestore(
     val backup: Backup,
     val areas: Int,
     val tasks: Int,
-    val repeats: Int
+    val repeats: Int,
+    val lists: Int
 )
 
 data class BackupUiState(
@@ -77,7 +78,8 @@ class BackupViewModel @Inject constructor(
                     backup = backup,
                     areas = backup.rows.areas.size,
                     tasks = backup.rows.tasks.size,
-                    repeats = backup.rows.series.size
+                    repeats = backup.rows.series.size,
+                    lists = backup.rows.lists.size
                 )
             )
         }

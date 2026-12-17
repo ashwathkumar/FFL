@@ -59,7 +59,8 @@ class BackupSnapshotKeeper @Inject constructor(
 
     private companion object {
         val WATCHED = arrayOf(
-            "areas", "periods", "assignments", "low_capacity_spans", "task_series", "tasks"
+            "areas", "periods", "assignments", "low_capacity_spans", "task_series",
+            "tasks", "task_lists"
         )
     }
 }

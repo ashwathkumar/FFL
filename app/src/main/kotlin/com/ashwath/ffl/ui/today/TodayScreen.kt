@@ -39,14 +39,15 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashwath.ffl.data.model.TaskWithArea
+import com.ashwath.ffl.ui.common.DayLabel
 import com.ashwath.ffl.ui.common.SlimTopBar
+import com.ashwath.ffl.ui.common.TaskRow
 import com.ashwath.ffl.ui.theme.LocalTierColors
 import com.ashwath.ffl.viewmodel.TodayUiState
 import com.ashwath.ffl.viewmodel.TodayViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-private val DayLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM")
 
 @Composable
 fun TodayScreen(
@@ -262,71 +263,6 @@ private fun SectionHeader(
                     .padding(start = 2.dp)
                     .size(18.dp)
             )
-        }
-    }
-}
-
-@Composable
-private fun TaskRow(
-    task: TaskWithArea,
-    showDate: Boolean,
-    onClick: () -> Unit,
-    onToggle: (Boolean) -> Unit
-) {
-    val tierColors = LocalTierColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Checkbox(checked = task.task.isDone, onCheckedChange = onToggle)
-        Column(modifier = Modifier.padding(start = 4.dp)) {
-            Text(
-                text = task.task.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (task.task.isDone) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                textDecoration = if (task.task.isDone) TextDecoration.LineThrough else null
-            )
-            val bits = buildList {
-                if (showDate) {
-                    task.task.dueEpochDay?.let {
-                        add(LocalDate.ofEpochDay(it).format(DayLabel))
-                    }
-                }
-                windowLabel(task.task.startMinuteOfDay, task.task.endMinuteOfDay)
-                    ?.let { add(it) }
-                task.areaName?.let { add(it) }
-            }
-            if (bits.isNotEmpty() || task.task.repeats) {
-                // A task wears the colour of the tier its area sits in, so a
-                // glance at the day says where the day is going.
-                val tint = task.tier?.let { tierColors.accent(it) }
-                    ?: MaterialTheme.colorScheme.onSurfaceVariant
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (task.task.repeats) {
-                        Icon(
-                            imageVector = Icons.Outlined.Repeat,
-                            contentDescription = "Repeats",
-                            tint = tint,
-                            modifier = Modifier
-                                .size(13.dp)
-                                .padding(end = 1.dp)
-                        )
-                        Spacer(Modifier.size(4.dp))
-                    }
-                    Text(
-                        text = bits.joinToString(" · "),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = tint
-                    )
-                }
-            }
         }
     }
 }

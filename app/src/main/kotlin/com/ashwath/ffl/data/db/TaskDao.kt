@@ -41,6 +41,12 @@ interface TaskDao {
      *
      * An undone one-off stays: arriving unmarked in a later day is the point
      * of it. Only a repeat expires, because today's is the one that counts.
+     *
+     * Nor is a list task that has not been scheduled or sent to Anytime.
+     * That is what a list is for: somewhere to keep a body of work without
+     * it arriving in the day, or in the bucket kept for loose odds and ends.
+     * It leaves the list's gravity when given a date or marked Anytime, and
+     * both of those are things a person has to do on purpose.
      */
     @Query("""
         SELECT tasks.*,
@@ -48,9 +54,11 @@ interface TaskDao {
                assignments.tier AS areaTier,
                task_series.rule AS seriesRule,
                task_series.weekdays AS seriesWeekdays,
-               task_series.dayOfMonth AS seriesDayOfMonth
+               task_series.dayOfMonth AS seriesDayOfMonth,
+               task_lists.name AS listName
         FROM tasks
         LEFT JOIN areas ON areas.id = tasks.areaId
+        LEFT JOIN task_lists ON task_lists.id = tasks.listId
         LEFT JOIN assignments
                ON assignments.areaId = tasks.areaId
               AND assignments.periodId = :periodId
@@ -59,10 +67,74 @@ interface TaskDao {
           AND (tasks.seriesId IS NULL
                OR tasks.dueEpochDay IS NULL
                OR tasks.dueEpochDay >= :today)
+          AND (tasks.listId IS NULL
+               OR tasks.dueEpochDay IS NOT NULL
+               OR tasks.anytime = 1)
         ORDER BY tasks.dueEpochDay ASC, tasks.startMinuteOfDay ASC,
                  tasks.sortOrder ASC, tasks.createdAtMs ASC
     """)
     fun observeOpen(periodId: Long, today: Long): Flow<List<TaskWithArea>>
+
+    /**
+     * Everything in one list, finished or not, for the list's own screen.
+     *
+     * No date filter and no [observeOpen]-style exclusions: this is the one
+     * place that shows a list whole, which is what makes it safe for the
+     * rest of the app to leave its contents alone.
+     */
+    @Query("""
+        SELECT tasks.*,
+               areas.name AS areaName,
+               assignments.tier AS areaTier,
+               task_series.rule AS seriesRule,
+               task_series.weekdays AS seriesWeekdays,
+               task_series.dayOfMonth AS seriesDayOfMonth,
+               task_lists.name AS listName
+        FROM tasks
+        LEFT JOIN areas ON areas.id = tasks.areaId
+        LEFT JOIN task_lists ON task_lists.id = tasks.listId
+        LEFT JOIN assignments
+               ON assignments.areaId = tasks.areaId
+              AND assignments.periodId = :periodId
+        LEFT JOIN task_series ON task_series.id = tasks.seriesId
+        WHERE tasks.listId = :listId
+        ORDER BY tasks.completedAtMs IS NOT NULL ASC,
+                 tasks.sortOrder ASC, tasks.createdAtMs ASC
+    """)
+    fun observeInList(periodId: Long, listId: Long): Flow<List<TaskWithArea>>
+
+    /**
+     * Throws away the tasks of a list that live nowhere else.
+     *
+     * A dated task, or one that was put in Anytime on purpose, is visible
+     * outside the list and is left alone — deleting something off next
+     * Friday because a list it also belonged to went away would be the app
+     * destroying work nobody asked it to.
+     */
+    @Query("""
+        DELETE FROM tasks
+        WHERE listId = :listId
+          AND dueEpochDay IS NULL
+          AND anytime = 0
+    """)
+    suspend fun deleteListOnlyTasks(listId: Long): Int
+
+    /** Open tasks of a list that live nowhere else, for cancelling alarms. */
+    @Query("""
+        SELECT * FROM tasks
+        WHERE listId = :listId AND dueEpochDay IS NULL AND anytime = 0
+    """)
+    suspend fun listOnlyTasks(listId: Long): List<Task>
+
+    @Query("SELECT COUNT(*) FROM tasks WHERE listId = :listId")
+    suspend fun countInList(listId: Long): Int
+
+    /** Cuts the survivors loose once their list is gone. */
+    @Query("UPDATE tasks SET listId = NULL WHERE listId = :listId")
+    suspend fun detachFromList(listId: Long)
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM tasks WHERE listId = :listId")
+    suspend fun maxSortOrderInList(listId: Long): Int
 
     /** Tasks with a reminder still ahead of them, for rescheduling after a reboot. */
     @Query("SELECT * FROM tasks WHERE completedAtMs IS NULL AND remindAtMs IS NOT NULL AND remindAtMs > :nowMs")
@@ -173,9 +245,11 @@ interface TaskDao {
                assignments.tier AS areaTier,
                task_series.rule AS seriesRule,
                task_series.weekdays AS seriesWeekdays,
-               task_series.dayOfMonth AS seriesDayOfMonth
+               task_series.dayOfMonth AS seriesDayOfMonth,
+               task_lists.name AS listName
         FROM tasks
         LEFT JOIN areas ON areas.id = tasks.areaId
+        LEFT JOIN task_lists ON task_lists.id = tasks.listId
         LEFT JOIN assignments
                ON assignments.areaId = tasks.areaId
               AND assignments.periodId = :periodId

@@ -78,7 +78,10 @@ class TaskRepository @Inject constructor(
                     remindAtMs = clean.remindAtMs,
                     startMinuteOfDay = clean.startMinuteOfDay,
                     endMinuteOfDay = clean.endMinuteOfDay,
-                    countsTowardDay = clean.countsTowardDay
+                    countsTowardDay = clean.countsTowardDay,
+                    listId = clean.listId,
+                    anytime = clean.anytime,
+                    sortOrder = clean.listId?.let { taskDao.maxSortOrderInList(it) + 1 } ?: 0
                 )
             )
             clean.remindAtMs?.let { scheduler.scheduleTask(id, it) }
@@ -130,7 +133,9 @@ class TaskRepository @Inject constructor(
                 remindAtMs = reminder,
                 startMinuteOfDay = clean.startMinuteOfDay,
                 endMinuteOfDay = clean.endMinuteOfDay,
-                countsTowardDay = clean.countsTowardDay
+                countsTowardDay = clean.countsTowardDay,
+                listId = clean.listId,
+                anytime = clean.anytime
             )
         )
         // Re-laid from scratch: the time may have moved, or been cleared.
@@ -269,6 +274,15 @@ class TaskRepository @Inject constructor(
         // An end before its start is a slip, not a window.
         endMinuteOfDay = endMinuteOfDay?.takeIf { end ->
             startMinuteOfDay?.let { end > it } == true
-        }
+        },
+        // A repeat is something the day brings round, not a body of work to
+        // get through, and a daily one would put a row in its list for every
+        // day of its life. The editor keeps the two fields apart; this is
+        // the backstop behind it.
+        listId = if (repeat != null) null else listId,
+        // Belt and braces against a task that exists on no screen: with no
+        // list to sit in and no date to arrive on, Anytime is all that is
+        // left, so being outside a list forces it.
+        anytime = anytime || listId == null || repeat != null
     )
 }

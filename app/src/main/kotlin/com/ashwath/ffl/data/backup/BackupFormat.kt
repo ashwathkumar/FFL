@@ -7,6 +7,7 @@ import com.ashwath.ffl.data.model.LowCapacitySpan
 import com.ashwath.ffl.data.model.Period
 import com.ashwath.ffl.data.model.RepeatRule
 import com.ashwath.ffl.data.model.Task
+import com.ashwath.ffl.data.model.TaskList
 import com.ashwath.ffl.data.model.TaskSeries
 import com.ashwath.ffl.data.model.Tier
 import com.ashwath.ffl.data.repository.DigestSettings
@@ -54,7 +55,7 @@ class BackupFormatException(message: String) : Exception(message)
  */
 object BackupFormat {
 
-    const val VERSION = 1
+    const val VERSION = 2
 
     private const val KEY_VERSION = "ffl"
     private const val KEY_EXPORTED_AT = "exportedAtMs"
@@ -74,6 +75,7 @@ object BackupFormat {
         root.put("assignments", rows.assignments.map(::assignmentJson).toArray())
         root.put("lowCapacitySpans", rows.lowCapacitySpans.map(::spanJson).toArray())
         root.put("taskSeries", rows.series.map(::seriesJson).toArray())
+        root.put("taskLists", rows.lists.map(::listJson).toArray())
         root.put("tasks", rows.tasks.map(::taskJson).toArray())
         return root.toString(2)
     }
@@ -104,6 +106,7 @@ object BackupFormat {
                     assignments = root.rows("assignments", ::readAssignment),
                     lowCapacitySpans = root.rows("lowCapacitySpans", ::readSpan),
                     series = root.rows("taskSeries", ::readSeries),
+                    lists = root.rows("taskLists", ::readList),
                     tasks = root.rows("tasks", ::readTask)
                 ),
                 digest = DigestSettings(
@@ -171,6 +174,13 @@ object BackupFormat {
         put("createdAtMs", series.createdAtMs)
     }
 
+    private fun listJson(list: TaskList) = JSONObject().apply {
+        put("id", list.id)
+        put("name", list.name)
+        put("sortOrder", list.sortOrder)
+        put("createdAtMs", list.createdAtMs)
+    }
+
     private fun taskJson(task: Task) = JSONObject().apply {
         put("id", task.id)
         put("title", task.title)
@@ -185,6 +195,8 @@ object BackupFormat {
         maybe("startMinuteOfDay", task.startMinuteOfDay)
         maybe("endMinuteOfDay", task.endMinuteOfDay)
         put("countsTowardDay", task.countsTowardDay)
+        maybe("listId", task.listId)
+        put("anytime", task.anytime)
     }
 
     // --- reading -------------------------------------------------------------
@@ -238,6 +250,13 @@ object BackupFormat {
         createdAtMs = json.optLong("createdAtMs", 0L)
     )
 
+    private fun readList(json: JSONObject) = TaskList(
+        id = json.getLong("id"),
+        name = json.getString("name"),
+        sortOrder = json.optInt("sortOrder", 0),
+        createdAtMs = json.optLong("createdAtMs", 0L)
+    )
+
     private fun readTask(json: JSONObject) = Task(
         id = json.getLong("id"),
         title = json.getString("title"),
@@ -251,7 +270,11 @@ object BackupFormat {
         seriesId = json.longOrNull("seriesId"),
         startMinuteOfDay = json.intOrNull("startMinuteOfDay"),
         endMinuteOfDay = json.intOrNull("endMinuteOfDay"),
-        countsTowardDay = json.optBoolean("countsTowardDay", true)
+        countsTowardDay = json.optBoolean("countsTowardDay", true),
+        listId = json.longOrNull("listId"),
+        // A file written before lists existed has no key here, and every
+        // undated task in it meant Anytime. That is exactly the default.
+        anytime = json.optBoolean("anytime", true)
     )
 
     // --- plumbing ------------------------------------------------------------
