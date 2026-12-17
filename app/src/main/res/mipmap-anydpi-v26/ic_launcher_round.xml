@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <!--
+      The themed icon cannot be the drawing: a monochrome layer is tinted
+      through its alpha, and a full-colour illustration flattens to a blob.
+      The three bars this app shipped with are the shape of the idea anyway.
+    -->
+    <monochrome android:drawable="@drawable/ic_launcher_mono" />
 </adaptive-icon>

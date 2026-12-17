@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1B1C1E</color>
+    <color name="ic_launcher_background">#FBF7EC</color>
 
     <!-- Only the widget's picker preview uses these; the widget itself takes
          its colours from the Compose palette so there is one source of them. -->
