@@ -1,5 +1,6 @@
 package com.ashwath.ffl.ui.home
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -60,13 +64,31 @@ fun ReviewScreen(
 
     LaunchedEffect(state.done) { if (state.done) onClosed() }
 
+    var editingNext by remember { mutableStateOf(false) }
+
     ReviewContent(
         state = state,
         onBack = onBack,
         onTier = viewModel::setTier,
         onNotes = viewModel::setNotes,
+        onEditNext = { editingNext = true },
         onClose = viewModel::close
     )
+
+    val next = state.next
+    if (editingNext && next != null) {
+        PeriodEditorDialog(
+            period = next,
+            title = "The next period",
+            lockedStartReason = "Periods run back to back, so this one begins " +
+                "where the last leaves off.",
+            onDismiss = { editingNext = false },
+            onSave = {
+                viewModel.setNext(it)
+                editingNext = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -75,6 +97,7 @@ private fun ReviewContent(
     onBack: () -> Unit,
     onTier: (Long, Tier) -> Unit,
     onNotes: (String) -> Unit,
+    onEditNext: () -> Unit,
     onClose: () -> Unit
 ) {
     val review = state.review
@@ -126,8 +149,9 @@ private fun ReviewContent(
 
             item(key = "close") {
                 CloseButton(
-                    next = review.next,
+                    next = state.next ?: review.next,
                     busy = state.closing,
+                    onEditNext = onEditNext,
                     onClose = onClose
                 )
             }
@@ -265,23 +289,71 @@ private fun Untagged(count: Int) {
     )
 }
 
+/**
+ * The last thing on the screen, and the only one that writes anything.
+ *
+ * The name and dates above it are editable because a quarter is this app's
+ * default and never its unit. Six-week blocks, a sprint, a season, a stretch
+ * of leave — all of it is just a start day and an end day, and the one
+ * moment you actually know what shape the next one should be is this one.
+ */
 @Composable
-private fun CloseButton(next: Period, busy: Boolean, onClose: () -> Unit) {
+private fun CloseButton(
+    next: Period,
+    busy: Boolean,
+    onEditNext: () -> Unit,
+    onClose: () -> Unit
+) {
     Column(modifier = Modifier.padding(top = 12.dp)) {
+        Label("What comes next")
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .clickable(onClick = onEditNext)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(text = next.label, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = dateSpan(next) + " · " + lengthOf(next),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Tap to rename it or change how long it runs.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        }
         Button(
             onClick = onClose,
             enabled = !busy,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
         ) {
             Text("Start " + next.label)
         }
         Text(
-            text = dateSpan(next) + ". Your areas come across with the tiers above.",
+            text = "Your areas come across with the tiers above.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp)
         )
     }
+}
+
+/** "13 weeks", "6 weeks", "10 days" — whichever reads as the unit chosen. */
+private fun lengthOf(period: Period): String {
+    val days = period.endEpochDay - period.startEpochDay + 1
+    if (days % 7L == 0L && days >= 14L) {
+        return (days / 7L).toString() + " weeks"
+    }
+    return days.toString() + (if (days == 1L) " day" else " days")
 }
 
 @Composable

@@ -117,7 +117,17 @@ fun AreaEditorDialog(
 fun PeriodEditorDialog(
     period: Period,
     onDismiss: () -> Unit,
-    onSave: (Period) -> Unit
+    onSave: (Period) -> Unit,
+    title: String = "This period",
+    /**
+     * Why the start cannot move, when it cannot.
+     *
+     * The period opening after a close begins the day the last one ended,
+     * and periods are contiguous — that is the model, not a preference. A
+     * picker that silently discarded what you chose would be worse than one
+     * that is not there, so it says so instead.
+     */
+    lockedStartReason: String? = null
 ) {
     var label by remember { mutableStateOf(period.label) }
     var start by remember { mutableStateOf(period.startDate) }
@@ -126,7 +136,7 @@ fun PeriodEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("This period") },
+        title = { Text(title) },
         text = {
             Column {
                 OutlinedTextField(
@@ -136,10 +146,23 @@ fun PeriodEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                TextButton(
-                    onClick = { picking = PickTarget.START },
-                    modifier = Modifier.padding(top = 8.dp)
-                ) { Text("Starts " + start.format(FullDate)) }
+                if (lockedStartReason != null) {
+                    Text(
+                        text = "Starts " + start.format(FullDate),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(top = 14.dp)
+                    )
+                    Text(
+                        text = lockedStartReason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    TextButton(
+                        onClick = { picking = PickTarget.START },
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) { Text("Starts " + start.format(FullDate)) }
+                }
                 TextButton(onClick = { picking = PickTarget.END }) {
                     Text("Ends " + end.format(FullDate))
                 }

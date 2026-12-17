@@ -65,7 +65,10 @@ class ReviewRepository @Inject constructor(
             },
             untaggedDone = tallies[null]?.doneCount ?: 0,
             easedOffDays = easedOffDays(from, to),
-            next = Period.following(period.copy(endEpochDay = closingEndDay(period)))
+            // The planned period, with only the start of its successor
+            // moved: an early close must not shrink the next period to the
+            // few days this one actually ran.
+            next = Period.following(period, closingEndDay(period) + 1)
         )
     }
 
@@ -77,6 +80,10 @@ class ReviewRepository @Inject constructor(
      * across as well — losing a sentence someone wrote is worse than showing
      * them one that has gone stale, and the board can edit it in a tap.
      *
+     * [next] is the period to open, as the review last showed it. Its name
+     * and length are the user's; only its start is overruled, because
+     * periods are contiguous and that is not a preference.
+     *
      * All of it in one transaction. A period closed without its successor, or
      * a successor with no areas on it, is a worse state than either end of
      * the operation.
@@ -84,6 +91,7 @@ class ReviewRepository @Inject constructor(
     suspend fun close(
         notes: String?,
         tiers: Map<Long, Tier> = emptyMap(),
+        next: Period? = null,
         today: LocalDate = LocalDate.now()
     ): Period? {
         val closed = database.withTransaction {
@@ -97,8 +105,21 @@ class ReviewRepository @Inject constructor(
             )
             periodDao.update(closing)
 
-            val next = Period.following(closing)
-            val nextId = periodDao.insert(next)
+            // Whatever the review ended up showing, which is the proposal
+            // only until someone edits it. Its start is pinned to the day
+            // after this one ends either way: a gap or an overlap is not
+            // something to let through on the strength of a stale preview.
+            val proposed = next ?: Period.following(period, closing.endEpochDay + 1)
+            val wanted = proposed.copy(
+                id = 0,
+                closedAtMs = null,
+                reviewNotes = null,
+                startEpochDay = closing.endEpochDay + 1
+            )
+            val following = wanted.copy(
+                endEpochDay = maxOf(wanted.endEpochDay, wanted.startEpochDay)
+            )
+            val nextId = periodDao.insert(following)
             assignmentDao.upsertAll(
                 board.map { assignment ->
                     Assignment(
@@ -116,7 +137,7 @@ class ReviewRepository @Inject constructor(
             // and with them the only number this app refuses to compute.
             taskDao.forgetMissedRepeatDays(today.toEpochDay())
 
-            next.copy(id = nextId)
+            following.copy(id = nextId)
         }
 
         if (closed != null) surfaces.refresh()

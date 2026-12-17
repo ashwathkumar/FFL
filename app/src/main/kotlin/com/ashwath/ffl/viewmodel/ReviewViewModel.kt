@@ -2,6 +2,7 @@ package com.ashwath.ffl.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ashwath.ffl.data.model.Period
 import com.ashwath.ffl.data.model.PeriodReview
 import com.ashwath.ffl.data.model.Tier
 import com.ashwath.ffl.data.repository.ReviewRepository
@@ -19,6 +20,8 @@ data class ReviewUiState(
     /** Where each area is headed next, keyed by area id. */
     val tiers: Map<Long, Tier> = emptyMap(),
     val notes: String = "",
+    /** The period about to open, as the screen last showed it. */
+    val next: Period? = null,
     val closing: Boolean = false,
     /** Set once the period has actually closed, so the screen can leave. */
     val done: Boolean = false
@@ -45,7 +48,8 @@ class ReviewViewModel @Inject constructor(
                     // reconsider it.
                     tiers = review?.areas.orEmpty()
                         .associate { area -> area.area.id to area.tier },
-                    notes = review?.period?.reviewNotes.orEmpty()
+                    notes = review?.period?.reviewNotes.orEmpty(),
+                    next = review?.next
                 )
             }
         }
@@ -59,12 +63,24 @@ class ReviewViewModel @Inject constructor(
         _uiState.update { it.copy(notes = notes) }
     }
 
+    /**
+     * A quarter is the default, never the unit. Whatever shape and name the
+     * next stretch of time wants, it is set here before anything is written.
+     */
+    fun setNext(period: Period) {
+        _uiState.update { it.copy(next = period) }
+    }
+
     fun close() {
         if (_uiState.value.closing || _uiState.value.review == null) return
         _uiState.update { it.copy(closing = true) }
         viewModelScope.launch {
             val state = _uiState.value
-            reviewRepository.close(notes = state.notes, tiers = state.tiers)
+            reviewRepository.close(
+                notes = state.notes,
+                tiers = state.tiers,
+                next = state.next
+            )
             _uiState.update { it.copy(closing = false, done = true) }
         }
     }
