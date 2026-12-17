@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import com.ashwath.ffl.data.model.AreaDoneTally
 import com.ashwath.ffl.data.model.Task
 import com.ashwath.ffl.data.model.TaskWithArea
 import kotlinx.coroutines.flow.Flow
@@ -87,6 +88,52 @@ interface TaskDao {
           AND (dueEpochDay = :day OR (dueEpochDay < :day AND seriesId IS NULL))
     """)
     suspend fun countDueBy(day: Long): Int
+
+    /**
+     * What was finished per area between two instants, for a period review.
+     *
+     * Tasks marked as not counting toward the day are left out. Brushing your
+     * teeth every night for a quarter is ninety rows, and a review that opens
+     * with "Sleep: 90" has buried three months of writing underneath it. The
+     * flag already means "baseline, not progress" everywhere else.
+     *
+     * Untagged tasks group under a null areaId, which is a row worth keeping:
+     * the totals would otherwise be quietly smaller than the quarter felt.
+     */
+    @Query("""
+        SELECT tasks.areaId AS areaId,
+               COUNT(*) AS doneCount,
+               MAX(tasks.completedAtMs) AS lastDoneAtMs
+        FROM tasks
+        WHERE tasks.completedAtMs IS NOT NULL
+          AND tasks.completedAtMs >= :fromMs
+          AND tasks.completedAtMs < :toMs
+          AND tasks.countsTowardDay = 1
+        GROUP BY tasks.areaId
+    """)
+    suspend fun doneTallyBetween(fromMs: Long, toMs: Long): List<AreaDoneTally>
+
+    /**
+     * Forgets the days of a repeat that went by untouched.
+     *
+     * Nothing displays these. The query behind the day already steps over
+     * them, so the only question they could ever answer is how many times
+     * something was scheduled and skipped — the denominator in "you did 2 of
+     * 5". Keeping rows forever to support a number we have decided never to
+     * show is how a database grows on behalf of a feature nobody wants.
+     *
+     * A one-off is left alone. Arriving unmarked in a later day is the whole
+     * point of one; only a repeat expires, because today's is the one that
+     * counts.
+     */
+    @Query("""
+        DELETE FROM tasks
+        WHERE seriesId IS NOT NULL
+          AND completedAtMs IS NULL
+          AND dueEpochDay IS NOT NULL
+          AND dueEpochDay < :today
+    """)
+    suspend fun forgetMissedRepeatDays(today: Long): Int
 
     /** The area a task is tagged with, for giving a reminder some context. */
     @Query("SELECT areas.name FROM tasks LEFT JOIN areas ON areas.id = tasks.areaId WHERE tasks.id = :id")

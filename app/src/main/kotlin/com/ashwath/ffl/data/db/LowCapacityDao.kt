@@ -24,4 +24,19 @@ interface LowCapacityDao {
 
     @Query("SELECT * FROM low_capacity_spans ORDER BY startedAtMs DESC")
     fun observeAll(): Flow<List<LowCapacitySpan>>
+
+    /**
+     * Spans that touch a stretch of time, for a period review.
+     *
+     * A span that is still open counts up to the end of the stretch rather
+     * than being skipped: easing off right now is the most relevant case
+     * there is, not an incomplete record to be ignored.
+     */
+    @Query("""
+        SELECT * FROM low_capacity_spans
+        WHERE startedAtMs < :toMs
+          AND (endedAtMs IS NULL OR endedAtMs > :fromMs)
+        ORDER BY startedAtMs ASC
+    """)
+    suspend fun spansOverlapping(fromMs: Long, toMs: Long): List<LowCapacitySpan>
 }

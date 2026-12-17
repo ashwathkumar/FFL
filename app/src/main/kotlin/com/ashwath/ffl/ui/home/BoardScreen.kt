@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +45,10 @@ import java.time.format.DateTimeFormatter
 private val DayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
 
 @Composable
-fun BoardScreen(viewModel: BoardViewModel = hiltViewModel()) {
+fun BoardScreen(
+    onClosePeriod: () -> Unit,
+    viewModel: BoardViewModel = hiltViewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     var editorTarget by remember { mutableStateOf<AreaEditorTarget?>(null) }
@@ -55,6 +59,7 @@ fun BoardScreen(viewModel: BoardViewModel = hiltViewModel()) {
         onAddArea = { editorTarget = AreaEditorTarget.New(it) },
         onOpenArea = { editorTarget = AreaEditorTarget.Existing(it) },
         onEditPeriod = { editingPeriod = true },
+        onClosePeriod = onClosePeriod,
         onEaseOff = viewModel::startLowCapacity,
         onResume = viewModel::endLowCapacity
     )
@@ -99,6 +104,7 @@ private fun BoardContent(
     onAddArea: (Tier) -> Unit,
     onOpenArea: (AreaAssignment) -> Unit,
     onEditPeriod: () -> Unit,
+    onClosePeriod: () -> Unit,
     onEaseOff: () -> Unit,
     onResume: () -> Unit
 ) {
@@ -125,6 +131,17 @@ private fun BoardContent(
         ) {
             if (state.isLowCapacity) {
                 item(key = "easing") { EasingOffBanner(onResume = onResume) }
+            }
+
+            // Said once, at the top, with no colour and no exclamation mark.
+            // A period that quietly rolls past its end stops meaning anything,
+            // and the question it raises is worth asking — but it is an offer,
+            // and it waits as long as it has to.
+            val period = state.period
+            if (period != null && period.hasEnded() && !state.isLowCapacity) {
+                item(key = "ended") {
+                    PeriodEnded(period = period, onClose = onClosePeriod)
+                }
             }
 
             if (state.isEmpty) {
@@ -156,8 +173,11 @@ private fun BoardContent(
             }
 
             if (!state.isLowCapacity) {
-                item(key = "period-edit") {
-                    TextButton(onClick = onEditPeriod) { Text("Edit this period") }
+                item(key = "period-actions") {
+                    Row {
+                        TextButton(onClick = onEditPeriod) { Text("Edit this period") }
+                        TextButton(onClick = onClosePeriod) { Text("Close it") }
+                    }
                 }
             }
         }
@@ -215,6 +235,32 @@ private fun AreaCard(assignment: AreaAssignment, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeriodEnded(period: Period, onClose: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = period.label + " ended on " + period.endDate.format(DayMonth),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = "Nothing is overdue and nothing is waiting on you. When you " +
+                    "want to, look back at it and sort what comes next.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            TextButton(onClick = onClose, modifier = Modifier.padding(top = 4.dp)) {
+                Text("Close " + period.label)
             }
         }
     }
