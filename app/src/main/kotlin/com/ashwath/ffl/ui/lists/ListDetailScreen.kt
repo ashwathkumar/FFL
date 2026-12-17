@@ -1,5 +1,6 @@
 package com.ashwath.ffl.ui.lists
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import com.ashwath.ffl.ui.common.SlimTopBar
 import com.ashwath.ffl.ui.common.TaskRow
 import com.ashwath.ffl.ui.today.TaskEditorDialog
 import com.ashwath.ffl.ui.today.TaskEditorTarget
+import com.ashwath.ffl.ui.theme.listChipOf
 import com.ashwath.ffl.viewmodel.BoardViewModel
 import com.ashwath.ffl.viewmodel.ListDetailViewModel
 
@@ -53,9 +55,15 @@ fun ListDetailScreen(
     var renaming by remember { mutableStateOf(false) }
     var showingDone by remember { mutableStateOf(false) }
 
+    // The list wears its colour here too, as a band behind the header.
+    // Opening a yellow card onto a screen with no yellow on it made the
+    // colour look like a label on the index rather than the list's own.
+    val chip = listChipOf(state.list?.colorArgb)
+
     Column(modifier = Modifier.fillMaxSize()) {
         SlimTopBar(
             title = state.list?.name ?: "List",
+            modifier = Modifier.background(chip.container),
             onBack = onBack,
             actions = {
                 TextButton(onClick = { renaming = true }) { Text("Edit") }

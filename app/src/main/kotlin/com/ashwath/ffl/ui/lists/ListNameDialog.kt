@@ -8,6 +8,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -116,6 +118,16 @@ fun ListNameDialog(
                 }
 
                 if (coloured) {
+                    Swatches(
+                        selected = argb,
+                        onPick = { pick ->
+                            val parts = FloatArray(3)
+                            AndroidColor.colorToHSV(pick, parts)
+                            hue = parts[0]
+                            saturation = parts[1]
+                            value = parts[2]
+                        }
+                    )
                     Rail(
                         brush = Brush.horizontalGradient(
                             (0..6).map { hsv(it * 60f, 1f, 1f) }
@@ -208,3 +220,76 @@ private fun Rail(brush: Brush, position: Float, onPosition: (Float) -> Unit) {
         )
     }
 }
+
+/**
+ * The colours most people want, one tap away.
+ *
+ * The rails can reach any colour, which is the point of them, but "red" or
+ * "blue" should not be a hunt along a gradient. These are the answers to
+ * that, and the rails stay underneath for anyone who wants the one between.
+ *
+ * Deliberately not a closed set: picking one only moves the rails, so you
+ * can land on a swatch and then nudge it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Swatches(selected: Int?, onPick: (Int) -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        // Four and four, rather than however many happen to fit before the
+        // row runs out and leaves a stray pair underneath.
+        maxItemsInEachRow = 4,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        PALETTE.forEach { swatch ->
+            val colour = Color(swatch)
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(colour)
+                    .border(
+                        width = if (selected == settled(swatch)) 3.dp else 1.dp,
+                        color = if (selected == settled(swatch)) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            Color(0x22000000)
+                        },
+                        shape = CircleShape
+                    )
+                    .pointerInput(swatch) {
+                        detectTapGestures { onPick(swatch) }
+                    }
+            )
+        }
+    }
+}
+
+/**
+ * A swatch as it comes back out of the rails.
+ *
+ * Picking one writes hue, saturation and value and the colour is rebuilt
+ * from those, which can shift a channel by one. Comparing the rebuilt value
+ * is what makes the ring stay on the swatch you just pressed.
+ */
+private fun settled(argb: Int): Int {
+    val parts = FloatArray(3)
+    AndroidColor.colorToHSV(argb, parts)
+    return hsv(parts[0], parts[1], parts[2]).toArgb()
+}
+
+/**
+ * Eight, because they have to fit on one row at a reachable size, and a
+ * second row of near-misses helps nobody.
+ */
+private val PALETTE = listOf(
+    0xFFD64545.toInt(), // red
+    0xFFE08A3C.toInt(), // orange
+    0xFFD9B93C.toInt(), // yellow
+    0xFF4C9A52.toInt(), // green
+    0xFF3C9A8F.toInt(), // teal
+    0xFF4C7DA8.toInt(), // blue
+    0xFF7A5FA8.toInt(), // purple
+    0xFFC25B8C.toInt()  // pink
+)
