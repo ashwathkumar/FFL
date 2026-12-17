@@ -83,8 +83,10 @@ class SeriesMaterialiser @Inject constructor(
 internal fun TaskSeries.reminderFor(day: LocalDate): Long? {
     if (!remindAtStart) return null
     val minute = startMinuteOfDay ?: return null
+    // The lead comes off each occurrence rather than off one stored instant,
+    // which is the whole reason it is kept as minutes.
     return day.atStartOfDay(ZoneId.systemDefault())
-        .plusMinutes(minute.toLong())
+        .plusMinutes(minute.toLong() - remindLeadMinutes.toLong())
         .toInstant()
         .toEpochMilli()
 }

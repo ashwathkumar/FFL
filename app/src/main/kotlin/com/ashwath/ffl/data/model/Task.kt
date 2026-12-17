@@ -134,6 +134,8 @@ data class TaskDraft(
     val repeat: RepeatSpec? = null,
     /** For a repeat: ring at the window's start, every time it comes round. */
     val remindAtStart: Boolean = false,
+    /** Minutes before the start to ring. 0 is on time. */
+    val remindLeadMinutes: Int = 0,
     val countsTowardDay: Boolean = true,
     val listId: Long? = null,
     /**

@@ -169,6 +169,7 @@ object BackupFormat {
         maybe("startMinuteOfDay", series.startMinuteOfDay)
         maybe("endMinuteOfDay", series.endMinuteOfDay)
         put("remindAtStart", series.remindAtStart)
+        put("remindLeadMinutes", series.remindLeadMinutes)
         put("countsTowardDay", series.countsTowardDay)
         put("filledThroughEpochDay", series.filledThroughEpochDay)
         put("createdAtMs", series.createdAtMs)
@@ -246,6 +247,7 @@ object BackupFormat {
         startMinuteOfDay = json.intOrNull("startMinuteOfDay"),
         endMinuteOfDay = json.intOrNull("endMinuteOfDay"),
         remindAtStart = json.optBoolean("remindAtStart", false),
+        remindLeadMinutes = json.optInt("remindLeadMinutes", 0),
         countsTowardDay = json.optBoolean("countsTowardDay", true),
         filledThroughEpochDay = json.getLong("filledThroughEpochDay"),
         createdAtMs = json.optLong("createdAtMs", 0L)

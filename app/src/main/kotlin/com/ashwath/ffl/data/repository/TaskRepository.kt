@@ -191,6 +191,7 @@ class TaskRepository @Inject constructor(
                 startMinuteOfDay = draft.startMinuteOfDay,
                 endMinuteOfDay = draft.endMinuteOfDay,
                 remindAtStart = draft.remindAtStart && draft.startMinuteOfDay != null,
+                remindLeadMinutes = draft.remindLeadMinutes,
                 countsTowardDay = draft.countsTowardDay,
                 // The first day is still to be written, unless a row for it is
                 // already here and being adopted.
@@ -222,6 +223,7 @@ class TaskRepository @Inject constructor(
             startMinuteOfDay = draft.startMinuteOfDay,
             endMinuteOfDay = draft.endMinuteOfDay,
             remindAtStart = draft.remindAtStart && draft.startMinuteOfDay != null,
+            remindLeadMinutes = draft.remindLeadMinutes,
             countsTowardDay = draft.countsTowardDay
         )
         seriesDao.update(updated)

@@ -13,6 +13,7 @@ import com.ashwath.ffl.data.db.MIGRATION_3_4
 import com.ashwath.ffl.data.db.MIGRATION_4_5
 import com.ashwath.ffl.data.db.MIGRATION_5_6
 import com.ashwath.ffl.data.db.MIGRATION_6_7
+import com.ashwath.ffl.data.db.MIGRATION_7_8
 import com.ashwath.ffl.data.db.PeriodDao
 import com.ashwath.ffl.data.db.TaskDao
 import com.ashwath.ffl.data.db.TaskListDao
@@ -34,7 +35,7 @@ object DatabaseModule {
         Room.databaseBuilder(context, FflDatabase::class.java, FflDatabase.NAME)
             .addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
-                MIGRATION_5_6, MIGRATION_6_7
+                MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
             )
             .build()
 

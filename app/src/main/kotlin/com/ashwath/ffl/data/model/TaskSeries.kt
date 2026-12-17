@@ -68,6 +68,15 @@ data class TaskSeries(
     /** Minute of day it closes. Null with a start means the rest of the day. */
     val endMinuteOfDay: Int? = null,
     val remindAtStart: Boolean = false,
+    /**
+     * How long before the window opens it should ring. 0 is on time.
+     *
+     * Minutes rather than an instant, because a repeat has no single one:
+     * "half an hour before" has to mean half an hour before each occurrence,
+     * and the materialiser works it out per day.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val remindLeadMinutes: Int = 0,
     @ColumnInfo(defaultValue = "1")
     val countsTowardDay: Boolean = true,
     val filledThroughEpochDay: Long,

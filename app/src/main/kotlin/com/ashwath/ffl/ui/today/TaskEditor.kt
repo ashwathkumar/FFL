@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -44,6 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -144,6 +146,10 @@ fun TaskEditorDialog(
     var endMinute by remember { mutableStateOf(existing?.task?.endMinuteOfDay) }
     var repeat by remember { mutableStateOf(existing?.repeat) }
     var remind by remember { mutableStateOf(existing?.task?.remindAtMs != null) }
+    // Read back off the stored instant rather than kept beside it: the
+    // reminder and the start are already both on the task, and a third
+    // number that could disagree with them is a bug waiting to happen.
+    var leadMinutes by remember { mutableStateOf(leadOf(existing)) }
     var counts by remember { mutableStateOf(existing?.task?.countsTowardDay != false) }
     // Whether the counting chip has been pressed in this sitting. Choosing a
     // repeat turns counting off for you, but only while you have not said
@@ -152,6 +158,7 @@ fun TaskEditorDialog(
 
     var panel by remember { mutableStateOf<Panel?>(null) }
     var pickingWindow by remember { mutableStateOf<WindowEnd?>(null) }
+    var pickingLead by remember { mutableStateOf(false) }
     var month by remember {
         mutableStateOf(YearMonth.from(due?.let { LocalDate.ofEpochDay(it) } ?: LocalDate.now()))
     }
@@ -198,6 +205,7 @@ fun TaskEditorDialog(
                         startMinute = startMinute,
                         endMinute = endMinute,
                         remind = remind,
+                        leadMinutes = leadMinutes,
                         repeat = repeat,
                         month = month,
                         busyDays = busyDays,
@@ -214,6 +222,8 @@ fun TaskEditorDialog(
                             remind = false
                         },
                         onRemind = { remind = !remind },
+                        onLead = { leadMinutes = it },
+                        onCustomLead = { pickingLead = true },
                         onToggleRepeatOptions = { showRepeatOptions = !showRepeatOptions },
                         onRepeat = ::chooseRepeat,
                         onDone = { panel = null }
@@ -302,11 +312,14 @@ fun TaskEditorDialog(
                                 notes = notes.ifBlank { null },
                                 areaId = areaId,
                                 dueEpochDay = due,
-                                remindAtMs = reminderInstant(remind, repeat, due, startMinute),
+                                remindAtMs = reminderInstant(
+                                    remind, repeat, due, startMinute, leadMinutes
+                                ),
                                 startMinuteOfDay = startMinute,
                                 endMinuteOfDay = endMinute,
                                 repeat = repeat,
                                 remindAtStart = remind && repeat != null && startMinute != null,
+                                remindLeadMinutes = leadMinutes,
                                 countsTowardDay = counts,
                                 listId = listId,
                                 anytime = anytime
@@ -322,6 +335,14 @@ fun TaskEditorDialog(
                 }
             }
         }
+    }
+
+    if (pickingLead) {
+        CustomLeadDialog(
+            initial = leadMinutes,
+            onDismiss = { pickingLead = false },
+            onPicked = { leadMinutes = it; pickingLead = false }
+        )
     }
 
     pickingWindow?.let { which ->
@@ -349,6 +370,10 @@ fun TaskEditorDialog(
     }
 }
 
+private enum class LeadUnit(val label: String, val minutes: Int) {
+    MINUTES("Minutes", 1), HOURS("Hours", 60), DAYS("Days", 1440)
+}
+
 /**
  * When a one-off should ring.
  *
@@ -365,13 +390,34 @@ private fun reminderInstant(
     remind: Boolean,
     repeat: RepeatSpec?,
     due: Long?,
-    startMinute: Int?
+    startMinute: Int?,
+    leadMinutes: Int
 ): Long? {
     if (!remind || repeat != null || due == null || startMinute == null) return null
     return LocalDateTime.of(LocalDate.ofEpochDay(due), timeOfDay(startMinute))
+        .minusMinutes(leadMinutes.toLong())
         .atZone(ZoneId.systemDefault())
         .toInstant()
         .toEpochMilli()
+}
+
+/**
+ * How early an existing task was set to ring.
+ *
+ * Derived from what is stored rather than stored again. A repeat keeps the
+ * lead on its series, but every occurrence already carries the instant, so
+ * one rule reads both back.
+ */
+private fun leadOf(existing: TaskWithArea?): Int {
+    val task = existing?.task ?: return 0
+    val remindAt = task.remindAtMs ?: return 0
+    val due = task.dueEpochDay ?: return 0
+    val start = task.startMinuteOfDay ?: return 0
+    val startMs = LocalDateTime.of(LocalDate.ofEpochDay(due), timeOfDay(start))
+        .atZone(ZoneId.systemDefault())
+        .toInstant()
+        .toEpochMilli()
+    return ((startMs - remindAt) / 60_000L).toInt().coerceAtLeast(0)
 }
 
 /**
@@ -504,6 +550,76 @@ private fun TimeOfDayPicker(
             TextButton(onClick = {
                 onPicked(minuteOfDay(LocalTime.of(state.hour, state.minute)))
             }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+/**
+ * How early, when none of the four offered answers is the one you wanted.
+ *
+ * A number and a unit rather than a plain minutes box, because "a day
+ * before" is a perfectly ordinary thing to want and 1440 is not a number
+ * anyone should have to produce.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CustomLeadDialog(
+    initial: Int,
+    onDismiss: () -> Unit,
+    onPicked: (Int) -> Unit
+) {
+    val startUnit = when {
+        initial > 0 && initial % 1440 == 0 -> LeadUnit.DAYS
+        initial > 0 && initial % 60 == 0 -> LeadUnit.HOURS
+        else -> LeadUnit.MINUTES
+    }
+    var unit by remember { mutableStateOf(startUnit) }
+    var amount by remember {
+        mutableStateOf(if (initial > 0) (initial / startUnit.minutes).toString() else "")
+    }
+    val value = amount.toIntOrNull()?.coerceIn(0, 999)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("How early") },
+        text = {
+            Column {
+                TextField(
+                    value = amount,
+                    onValueChange = { typed -> amount = typed.filter(Char::isDigit).take(3) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    placeholder = { Text("10") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 12.dp)
+                ) {
+                    LeadUnit.entries.forEach { option ->
+                        FilterChip(
+                            selected = unit == option,
+                            onClick = { unit = option },
+                            label = { Text(option.label) }
+                        )
+                    }
+                }
+                if (value != null) {
+                    Text(
+                        text = leadLabel(value * unit.minutes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { value?.let { onPicked(it * unit.minutes) } },
+                enabled = value != null
+            ) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )

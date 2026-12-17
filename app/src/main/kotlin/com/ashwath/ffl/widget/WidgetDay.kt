@@ -41,7 +41,9 @@ internal data class WidgetDay(
     val date: String = "",
     val focus: List<String> = emptyList(),
     val easing: Boolean = false,
-    val tasks: List<WidgetTask> = emptyList()
+    val tasks: List<WidgetTask> = emptyList(),
+    /** Today's repeats, which the list leaves to one line at the foot. */
+    val repeating: Int = 0
 )
 
 /**
@@ -86,17 +88,21 @@ internal suspend fun loadWidgetDay(context: Context): WidgetDay {
  * uses, so the two can never disagree about what today holds — but the widget
  * renders one list, because a heading costs more than it earns at this size.
  *
- * Order is the whole of the editing this surface does, and it does it twice:
+ * Repeats come out of that list and are left to a single line at the foot.
+ * Sinking them was the first attempt and it was not enough: six routines still
+ * occupy six rows, and on a four-row widget they are simply the whole thing
+ * pushed off the bottom. What the home screen is for is the handful of things
+ * that are only true today.
  *
- * What you said does not count goes last. The flag already means "baseline,
- * not progress" to the digest and to the review; the home screen was the only
- * place still giving a nightly routine the same standing as the work. Nothing
- * is dropped — a short widget simply runs out of room before it reaches the
- * baseline, and a tall one still shows all of it.
+ * That line carries a number, which is the one place this app allows itself
+ * one. It is not a score: it cannot be behind, it counts what is there rather
+ * than what is missing, and it exists so you can tell whether tapping is worth
+ * it. A day with no repeats shows no line at all, rather than a zero.
  *
- * And a window that has closed sinks. Anchored-first is right in the morning
- * and wrong by lunchtime: a 6am routine held the top of the widget until
- * midnight, which is the one position on the home screen worth anything.
+ * Among what is left, a window that has closed sinks, and what you said does
+ * not count sinks below that. Anchored-first is right in the morning and wrong
+ * by lunchtime: a 6am task held the top of the widget until midnight, which is
+ * the one position on the home screen worth anything.
  */
 private fun buildDay(
     open: List<TaskWithArea>,
@@ -110,6 +116,7 @@ private fun buildDay(
 
     val rows = shape.now.map { it to rankOf(it, minute) } +
         shape.later.map { it to AHEAD }
+    val (repeating, once) = rows.partition { it.first.task.repeats }
 
     return WidgetDay(
         date = today.format(DayLabel),
@@ -118,7 +125,7 @@ private fun buildDay(
         focus = if (easing) emptyList() else board.filter { it.tier == Tier.FOCUS }
             .map { it.area.name },
         easing = easing,
-        tasks = rows
+        tasks = once
             // Stable, so the time order `shapeOfDay` already put these in
             // survives inside each band.
             .sortedWith(
@@ -138,7 +145,8 @@ private fun buildDay(
                     tier = item.tier,
                     reached = rank <= UNTIMED
                 )
-            }
+            },
+        repeating = repeating.size
     )
 }
 

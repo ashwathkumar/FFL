@@ -73,6 +73,7 @@ fun WhenSheet(
     startMinute: Int?,
     endMinute: Int?,
     remind: Boolean,
+    leadMinutes: Int,
     repeat: RepeatSpec?,
     month: YearMonth,
     busyDays: Set<Long>,
@@ -85,6 +86,8 @@ fun WhenSheet(
     onEndTime: () -> Unit,
     onClearTime: () -> Unit,
     onRemind: () -> Unit,
+    onLead: (Int) -> Unit,
+    onCustomLead: () -> Unit,
     onToggleRepeatOptions: () -> Unit,
     onRepeat: (RepeatSpec?) -> Unit,
     onDone: () -> Unit
@@ -175,17 +178,41 @@ fun WhenSheet(
                 onClear = onClearTime,
                 onClick = onAddTime
             )
-            FilterChip(
-                selected = remind,
-                onClick = onRemind,
-                label = {
-                    Text(
-                        if (repeat != null) "Remind me, each time"
-                        else "Remind me at " + clockLabel(startMinute)
-                    )
-                },
-                modifier = Modifier.padding(start = 36.dp, bottom = 4.dp)
-            )
+            Column(modifier = Modifier.padding(start = 36.dp, bottom = 4.dp)) {
+                FilterChip(
+                    selected = remind,
+                    onClick = onRemind,
+                    label = { Text("Remind me") }
+                )
+                // The lead is the only thing that makes a reminder different
+                // from the task's own time, so it only exists once you have
+                // asked for one.
+                if (remind) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 6.dp)
+                    ) {
+                        listOf(0, 15, 30, 60).forEach { lead ->
+                            FilterChip(
+                                selected = leadMinutes == lead,
+                                onClick = { onLead(lead) },
+                                label = { Text(leadLabel(lead)) }
+                            )
+                        }
+                        FilterChip(
+                            selected = leadMinutes !in listOf(0, 15, 30, 60),
+                            onClick = onCustomLead,
+                            label = {
+                                Text(
+                                    if (leadMinutes in listOf(0, 15, 30, 60)) "Custom"
+                                    else leadLabel(leadMinutes)
+                                )
+                            }
+                        )
+                    }
+                    Hint(ringLine(startMinute, leadMinutes, repeat != null))
+                }
+            }
             if (endMinute != null) {
                 Hint(
                     text = "After " + clockLabel(endMinute) + ", this drops out of " +
@@ -485,4 +512,35 @@ internal fun Hint(text: String, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(top = 4.dp, bottom = 4.dp)
     )
+}
+
+/** "15 min before", and the two ends of the scale said in plain words. */
+internal fun leadLabel(minutes: Int): String = when {
+    minutes <= 0 -> "On time"
+    minutes % 1440 == 0 -> countOf(minutes / 1440, "day")
+    minutes % 60 == 0 -> countOf(minutes / 60, "hour")
+    else -> "$minutes min before"
+}
+
+private fun countOf(n: Int, unit: String): String =
+    if (n == 1) "1 $unit before" else "$n ${unit}s before"
+
+/**
+ * When it will actually ring, said out loud.
+ *
+ * A lead can reach back past midnight — half an hour before something at
+ * 00:10 is yesterday — and a clock time alone would be a lie on those days,
+ * so the line says which day it lands on.
+ */
+private fun ringLine(startMinute: Int, leadMinutes: Int, repeating: Boolean): String {
+    val raw = startMinute - leadMinutes
+    val wrapped = ((raw % 1440) + 1440) % 1440
+    val daysBack = if (raw < 0) ((-raw + 1439) / 1440) else 0
+    val day = when (daysBack) {
+        0 -> ""
+        1 -> ", the day before"
+        else -> ", $daysBack days before"
+    }
+    val each = if (repeating) ", every time it comes round" else ""
+    return "Rings at " + clockLabel(wrapped) + day + each + "."
 }

@@ -135,3 +135,17 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         db.execSQL("ALTER TABLE `task_lists` ADD COLUMN `colorArgb` INTEGER")
     }
 }
+
+/**
+ * Lets a repeat ring before it starts.
+ *
+ * Zero rather than null: every series written before today rang on time, and
+ * that is what zero means. No reminder is still said by `remindAtStart`.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE `task_series` ADD COLUMN `remindLeadMinutes` INTEGER NOT NULL DEFAULT 0"
+        )
+    }
+}

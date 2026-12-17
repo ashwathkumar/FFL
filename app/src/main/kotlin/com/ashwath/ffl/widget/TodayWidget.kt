@@ -72,17 +72,20 @@ private fun WidgetBody(day: WidgetDay) {
             .clickable(actionStartActivity<MainActivity>())
     ) {
         if (tall) Header(day)
-        if (day.tasks.isEmpty()) {
+        if (day.tasks.isEmpty() && day.repeating == 0) {
             Text(
                 text = if (day.easing) "Easing off" else "Nothing scheduled",
                 style = TextStyle(color = WidgetPalette.muted, fontSize = 13.sp),
                 modifier = GlanceModifier.padding(top = 6.dp)
             )
-        } else {
-            LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+        } else if (day.tasks.isNotEmpty()) {
+            // Weighted rather than filling, so the line below keeps its
+            // place at the foot instead of being scrolled past.
+            LazyColumn(modifier = GlanceModifier.defaultWeight()) {
                 items(day.tasks, itemId = { it.id }) { TaskLine(it) }
             }
         }
+        if (day.repeating > 0) RepeatLine(day.repeating, day.tasks.isNotEmpty())
     }
 }
 
@@ -161,4 +164,25 @@ private fun TaskLine(task: WidgetTask) {
             )
         }
     }
+}
+
+/**
+ * The day's repeats, folded into one line.
+ *
+ * The only number this app puts on a home screen. It says how much is there,
+ * never how much is left undone, and it is here to answer one question —
+ * whether there is any point tapping — which a row of six routines answered
+ * by taking the whole widget.
+ */
+@Composable
+private fun RepeatLine(count: Int, afterAList: Boolean) {
+    Text(
+        text = (if (afterAList) "and " else "") +
+            count + if (count == 1) " repeating task" else " repeating tasks",
+        style = TextStyle(color = WidgetPalette.muted, fontSize = 12.sp),
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .padding(top = 5.dp)
+            .clickable(actionStartActivity<MainActivity>())
+    )
 }

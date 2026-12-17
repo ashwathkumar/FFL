@@ -21,7 +21,7 @@ import com.ashwath.ffl.data.model.TaskSeries
         TaskSeries::class,
         TaskList::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
