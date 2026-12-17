@@ -1,6 +1,5 @@
 package com.ashwath.ffl.ui.today
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,17 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -34,7 +30,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -48,22 +43,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashwath.ffl.data.model.AreaAssignment
 import com.ashwath.ffl.data.model.RepeatRule
 import com.ashwath.ffl.data.model.RepeatSpec
 import com.ashwath.ffl.data.model.TaskDraft
 import com.ashwath.ffl.data.model.TaskWithArea
-import java.time.DayOfWeek
-import java.time.Instant
+import com.ashwath.ffl.viewmodel.DayMarksViewModel
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
 
 sealed interface TaskEditorTarget {
     data object New : TaskEditorTarget
@@ -71,14 +66,12 @@ sealed interface TaskEditorTarget {
 }
 
 private val ShortDate: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
-private const val MILLIS_PER_DAY = 86_400_000L
-private const val ALL_WEEK = 0b111_1111
 
 /** Which end of the window a time picker is open for. */
 private enum class WindowEnd { START, FINISH }
 
 /** The one setting a chip has opened up, if any. Only ever one at a time. */
-private enum class Panel { WHEN, TIME, REPEAT, AREA }
+private enum class Panel { WHEN, AREA }
 
 /**
  * Adding a task, and editing one.
@@ -88,21 +81,17 @@ private enum class Panel { WHEN, TIME, REPEAT, AREA }
  * Most tasks are a sentence and nothing else, and typing a sentence should
  * not involve scrolling.
  *
- * Every setting still exists; each one lives on its chip. A chip shows the
- * answer rather than the question, so the row doubles as a summary — you can
- * read the whole task off it without opening anything — and chips that
- * cannot apply are simply absent, which is why a list item shows three and a
- * dated repeat shows five. The row scrolls sideways rather than wrapping, so
- * the sheet is the same height whatever is in it.
+ * The row is three chips and stays three: when, area, and whether it counts.
+ * Everything else about *when* — the time of day, the repeat, the reminder —
+ * lives inside the first of them, because all three are answers to the same
+ * question and asking them separately is what made the row grow. A chip
+ * shows its answer rather than its question, so the row reads as a summary
+ * of the task, and it is tinted only once you have changed it.
  *
  * The row and the send button are pinned: the fields scroll under them and
  * Save never moves.
  */
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalLayoutApi::class,
-    ExperimentalFoundationApi::class
-)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskEditorDialog(
     target: TaskEditorTarget,
@@ -119,7 +108,8 @@ fun TaskEditorDialog(
      * through, and a daily one would put a row in its list for every day of
      * its life.
      */
-    openedInList: Long? = null
+    openedInList: Long? = null,
+    marks: DayMarksViewModel = hiltViewModel()
 ) {
     val existing = (target as? TaskEditorTarget.Existing)?.task
     val todayEpochDay = LocalDate.now().toEpochDay()
@@ -161,12 +151,16 @@ fun TaskEditorDialog(
     var countsTouched by remember { mutableStateOf(false) }
 
     var panel by remember { mutableStateOf<Panel?>(null) }
-    var pickingDue by remember { mutableStateOf(false) }
     var pickingWindow by remember { mutableStateOf<WindowEnd?>(null) }
+    var month by remember {
+        mutableStateOf(YearMonth.from(due?.let { LocalDate.ofEpochDay(it) } ?: LocalDate.now()))
+    }
+    var showRepeatOptions by remember { mutableStateOf(existing?.repeat != null) }
 
-    val anchorDay = due?.let { LocalDate.ofEpochDay(it) } ?: LocalDate.now()
+    val busyDays by marks.busyDays.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
 
     LaunchedEffect(Unit) {
         if (existing == null) runCatching { focus.requestFocus() }
@@ -178,6 +172,16 @@ fun TaskEditorDialog(
         if (spec != null && existing == null && !countsTouched) counts = false
     }
 
+    /** Nothing in a day means nothing to put a window or a repeat inside. */
+    fun leaveTheDay(toAnytime: Boolean) {
+        due = null
+        anytime = toAnytime
+        repeat = null
+        startMinute = null
+        endMinute = null
+        remind = false
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
@@ -185,6 +189,39 @@ fun TaskEditorDialog(
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
         ) {
+            if (panel == Panel.WHEN) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    WhenSheet(
+                        listId = listId,
+                        due = due,
+                        anytime = anytime,
+                        startMinute = startMinute,
+                        endMinute = endMinute,
+                        remind = remind,
+                        repeat = repeat,
+                        month = month,
+                        busyDays = busyDays,
+                        showRepeatOptions = showRepeatOptions,
+                        onJustTheList = { leaveTheDay(toAnytime = false) },
+                        onDay = { due = it; anytime = false },
+                        onAnytime = { leaveTheDay(toAnytime = true) },
+                        onMonth = { month = it },
+                        onAddTime = { pickingWindow = WindowEnd.START },
+                        onEndTime = { pickingWindow = WindowEnd.FINISH },
+                        onClearTime = {
+                            startMinute = null
+                            endMinute = null
+                            remind = false
+                        },
+                        onRemind = { remind = !remind },
+                        onToggleRepeatOptions = { showRepeatOptions = !showRepeatOptions },
+                        onRepeat = ::chooseRepeat,
+                        onDone = { panel = null }
+                    )
+                }
+                return@Column
+            }
+
             BareField(
                 value = title,
                 onValueChange = { title = it },
@@ -199,38 +236,8 @@ fun TaskEditorDialog(
                 style = MaterialTheme.typography.bodyMedium
             )
 
-            when (panel) {
-                Panel.WHEN -> WhenPanel(
-                    listId = listId,
-                    due = due,
-                    anytime = anytime,
-                    todayEpochDay = todayEpochDay,
-                    onJustTheList = { due = null; anytime = false; repeat = null },
-                    onDay = { due = it },
-                    onAnytime = { due = null; anytime = true; repeat = null },
-                    onPickDay = { pickingDue = true }
-                )
-                Panel.TIME -> TimePanel(
-                    startMinute = startMinute,
-                    endMinute = endMinute,
-                    repeating = repeat != null,
-                    remind = remind,
-                    onStart = { pickingWindow = WindowEnd.START },
-                    onFinish = { pickingWindow = WindowEnd.FINISH },
-                    onClear = { startMinute = null; endMinute = null; remind = false },
-                    onRemind = { remind = !remind }
-                )
-                Panel.REPEAT -> RepeatPanel(
-                    repeat = repeat,
-                    anchorDay = anchorDay,
-                    onChoose = ::chooseRepeat
-                )
-                Panel.AREA -> AreaPanel(
-                    areas = areas,
-                    areaId = areaId,
-                    onChoose = { areaId = it }
-                )
-                null -> Unit
+            if (panel == Panel.AREA) {
+                AreaPanel(areas = areas, areaId = areaId, onChoose = { areaId = it })
             }
 
             if (existing != null) {
@@ -248,10 +255,6 @@ fun TaskEditorDialog(
                     .padding(top = 8.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                fun open(which: Panel) {
-                    panel = if (panel == which) null else which
-                }
-
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -259,30 +262,28 @@ fun TaskEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Chip(
-                        label = whenLabel(listId, due, anytime, todayEpochDay),
+                        label = whenChipLabel(
+                            listId, due, anytime, todayEpochDay, startMinute, repeat
+                        ),
                         set = due != null || !anytime,
-                        onClick = { open(Panel.WHEN) }
+                        onClick = {
+                            // The month opens where the task already is, not
+                            // where it was left last time.
+                            month = YearMonth.from(
+                                due?.let { LocalDate.ofEpochDay(it) } ?: LocalDate.now()
+                            )
+                            focusManager.clearFocus()
+                            panel = Panel.WHEN
+                        }
                     )
-                    if (due != null) {
-                        Chip(
-                            label = windowLabel(startMinute, endMinute) ?: "Any time",
-                            set = startMinute != null,
-                            onClick = { open(Panel.TIME) }
-                        )
-                    }
-                    if (due != null && listId == null) {
-                        Chip(
-                            label = repeat?.let { shortRepeat(it) } ?: "Repeat",
-                            set = repeat != null,
-                            onClick = { open(Panel.REPEAT) }
-                        )
-                    }
                     if (areas.isNotEmpty()) {
                         Chip(
                             label = areas.firstOrNull { it.area.id == areaId }?.area?.name
                                 ?: "Area",
                             set = areaId != null,
-                            onClick = { open(Panel.AREA) }
+                            onClick = {
+                                panel = if (panel == Panel.AREA) null else Panel.AREA
+                            }
                         )
                     }
                     Chip(
@@ -313,7 +314,6 @@ fun TaskEditorDialog(
                         )
                     },
                     enabled = title.isNotBlank(),
-                    colors = IconButtonDefaults.filledIconButtonColors(),
                     modifier = Modifier
                         .padding(start = 8.dp)
                         .size(44.dp)
@@ -322,14 +322,6 @@ fun TaskEditorDialog(
                 }
             }
         }
-    }
-
-    if (pickingDue) {
-        DayPicker(
-            initialEpochDay = due ?: todayEpochDay,
-            onDismiss = { pickingDue = false },
-            onPicked = { due = it.toEpochDay(); pickingDue = false }
-        )
     }
 
     pickingWindow?.let { which ->
@@ -360,11 +352,10 @@ fun TaskEditorDialog(
 /**
  * When a one-off should ring.
  *
- * The reminder now hangs off the task's own start time rather than being a
- * second, unrelated timestamp, which is the whole of why there is no
- * separate reminder chip. It costs the ability to be reminded at 8 about
- * something scheduled for 3; what it buys is never having to set two times
- * to mean one thing.
+ * The reminder hangs off the task's own start time rather than being a
+ * second, unrelated timestamp. It costs the ability to be reminded at 8
+ * about something scheduled for 3; what it buys is never having to set two
+ * times to mean one thing.
  *
  * A repeat does not come through here at all — it rings at its start every
  * time it comes round, which `remindAtStart` says far better than any one
@@ -383,18 +374,31 @@ private fun reminderInstant(
         .toEpochMilli()
 }
 
-private fun whenLabel(
+/**
+ * What the first chip says.
+ *
+ * Two segments at most. A repeat speaks for the day it lands on, so it
+ * replaces the date rather than sitting next to it: "Daily 08:30", not
+ * "Today, daily, 08:30, reminder".
+ */
+private fun whenChipLabel(
     listId: Long?,
     due: Long?,
     anytime: Boolean,
-    todayEpochDay: Long
-): String = when {
-    due == todayEpochDay -> "Today"
-    due == todayEpochDay + 1 -> "Tomorrow"
-    due != null -> LocalDate.ofEpochDay(due).format(ShortDate)
-    anytime -> "Anytime"
-    listId != null -> "List item"
-    else -> "Anytime"
+    todayEpochDay: Long,
+    startMinute: Int?,
+    repeat: RepeatSpec?
+): String {
+    val day = when {
+        repeat != null -> shortRepeat(repeat)
+        due == todayEpochDay -> "Today"
+        due == todayEpochDay + 1 -> "Tomorrow"
+        due != null -> LocalDate.ofEpochDay(due).format(ShortDate)
+        anytime -> "Anytime"
+        listId != null -> "List item"
+        else -> "Anytime"
+    }
+    return listOfNotNull(day, startMinute?.let { clockLabel(it) }).joinToString(" ")
 }
 
 private fun shortRepeat(spec: RepeatSpec): String = when (spec.rule) {
@@ -414,186 +418,12 @@ private fun countsLabel(counts: Boolean, inADay: Boolean): String = when {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WhenPanel(
-    listId: Long?,
-    due: Long?,
-    anytime: Boolean,
-    todayEpochDay: Long,
-    onJustTheList: () -> Unit,
-    onDay: (Long) -> Unit,
-    onAnytime: () -> Unit,
-    onPickDay: () -> Unit
-) {
-    Strip {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (listId != null) {
-                // The default for anything in a list, and the state the
-                // others are an escape from: in the list, and nowhere else.
-                FilterChip(
-                    selected = due == null && !anytime,
-                    onClick = onJustTheList,
-                    label = { Text("Just the list") }
-                )
-            }
-            FilterChip(
-                selected = due == todayEpochDay,
-                onClick = { onDay(todayEpochDay) },
-                label = { Text("Today") }
-            )
-            FilterChip(
-                selected = due == todayEpochDay + 1,
-                onClick = { onDay(todayEpochDay + 1) },
-                label = { Text("Tomorrow") }
-            )
-            FilterChip(
-                selected = due == null && anytime,
-                onClick = onAnytime,
-                label = { Text("Anytime") }
-            )
-            val other = due?.takeIf { it != todayEpochDay && it != todayEpochDay + 1 }
-            FilterChip(
-                selected = other != null,
-                onClick = onPickDay,
-                label = {
-                    Text(
-                        if (other != null) LocalDate.ofEpochDay(other).format(ShortDate)
-                        else "Pick a day"
-                    )
-                }
-            )
-        }
-    }
-}
-
-@Composable
-private fun TimePanel(
-    startMinute: Int?,
-    endMinute: Int?,
-    repeating: Boolean,
-    remind: Boolean,
-    onStart: () -> Unit,
-    onFinish: () -> Unit,
-    onClear: () -> Unit,
-    onRemind: () -> Unit
-) {
-    Strip {
-        if (startMinute == null) {
-            TextButton(onClick = onStart) { Text("Pick a time") }
-            Hint("Without one it simply sits in the day, to be done whenever.")
-        } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onStart, modifier = Modifier.weight(1f)) {
-                    Text(clockLabel(startMinute))
-                }
-                TextButton(onClick = onFinish) {
-                    Text(endMinute?.let { "until " + clockLabel(it) } ?: "Add an end")
-                }
-                TextButton(onClick = onClear) { Text("Clear") }
-            }
-            FilterChip(
-                selected = remind,
-                onClick = onRemind,
-                label = {
-                    Text(
-                        if (repeating) "Remind me, each time"
-                        else "Remind me at " + clockLabel(startMinute)
-                    )
-                }
-            )
-            if (endMinute != null) {
-                Hint(
-                    "After " + clockLabel(endMinute) + ", this drops out of " +
-                        if (repeating) "today and comes back on its next day."
-                        else "the way, but stays in the day."
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun RepeatPanel(
-    repeat: RepeatSpec?,
-    anchorDay: LocalDate,
-    onChoose: (RepeatSpec?) -> Unit
-) {
-    Strip {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = repeat == null,
-                onClick = { onChoose(null) },
-                label = { Text("Doesn't repeat") }
-            )
-            FilterChip(
-                selected = repeat?.rule == RepeatRule.DAILY,
-                onClick = { onChoose(RepeatSpec(RepeatRule.DAILY)) },
-                label = { Text("Daily") }
-            )
-            FilterChip(
-                selected = repeat?.rule == RepeatRule.WEEKLY,
-                onClick = {
-                    onChoose(
-                        RepeatSpec(
-                            rule = RepeatRule.WEEKLY,
-                            weekdays = 1 shl (anchorDay.dayOfWeek.value - 1)
-                        )
-                    )
-                },
-                label = { Text("Weekly") }
-            )
-            FilterChip(
-                selected = repeat?.rule == RepeatRule.MONTHLY,
-                onClick = {
-                    onChoose(
-                        RepeatSpec(
-                            rule = RepeatRule.MONTHLY,
-                            dayOfMonth = anchorDay.dayOfMonth
-                        )
-                    )
-                },
-                label = { Text("Monthly") }
-            )
-        }
-
-        val weekly = repeat?.takeIf { it.rule == RepeatRule.WEEKLY }
-        if (weekly != null) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(top = 8.dp)
-            ) {
-                DayOfWeek.entries.forEach { day ->
-                    val bit = 1 shl (day.value - 1)
-                    FilterChip(
-                        selected = weekly.weekdays and bit != 0,
-                        onClick = {
-                            val next = weekly.weekdays xor bit
-                            // Never leave it with no day at all — a weekly
-                            // repeat that never comes round is just a
-                            // disappearance.
-                            onChoose(
-                                weekly.copy(weekdays = if (next == 0) ALL_WEEK else next)
-                            )
-                        },
-                        label = {
-                            Text(day.getDisplayName(TextStyle.NARROW, Locale.getDefault()))
-                        }
-                    )
-                }
-            }
-        }
-        repeat?.let { Hint(repeatLabel(it)) }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
 private fun AreaPanel(
     areas: List<AreaAssignment>,
     areaId: Long?,
     onChoose: (Long?) -> Unit
 ) {
-    Strip {
+    Column(modifier = Modifier.padding(top = 8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = areaId == null,
@@ -609,12 +439,6 @@ private fun AreaPanel(
             }
         }
     }
-}
-
-/** The strip a chip opens into, between the fields and the chip row. */
-@Composable
-private fun Strip(content: @Composable () -> Unit) {
-    Column(modifier = Modifier.padding(top = 8.dp)) { content() }
 }
 
 /**
@@ -634,7 +458,6 @@ private fun Chip(label: String, set: Boolean, onClick: () -> Unit) {
  * Two outlined fields stacked in a sheet read as a form. The sheet is the
  * container; the fields inside it do not each need one of their own.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BareField(
     value: String,
@@ -654,8 +477,7 @@ private fun BareField(
             disabledContainerColor = Color.Transparent,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-            cursorColor = LocalTextSelectionColors.current.handleColor
+            disabledIndicatorColor = Color.Transparent
         ),
         modifier = modifier.fillMaxWidth()
     )
@@ -684,42 +506,5 @@ private fun TimeOfDayPicker(
             }) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DayPicker(
-    initialEpochDay: Long,
-    onDismiss: () -> Unit,
-    onPicked: (LocalDate) -> Unit
-) {
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = initialEpochDay * MILLIS_PER_DAY
-    )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                state.selectedDateMillis?.let { millis ->
-                    onPicked(
-                        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                    )
-                } ?: onDismiss()
-            }) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    ) {
-        DatePicker(state = state)
-    }
-}
-
-@Composable
-private fun Hint(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp)
     )
 }

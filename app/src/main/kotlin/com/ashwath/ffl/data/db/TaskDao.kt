@@ -175,6 +175,19 @@ interface TaskDao {
      * Untagged tasks group under a null areaId, which is a row worth keeping:
      * the totals would otherwise be quietly smaller than the quarter felt.
      */
+    /**
+     * Every day that still has something open on it.
+     *
+     * Only which days, never how many. A dot under the 21st says there is
+     * already something there, which is worth knowing while you pick a day;
+     * a number would be a score for a day that has not happened yet.
+     */
+    @Query(
+        "SELECT DISTINCT dueEpochDay FROM tasks " +
+            "WHERE dueEpochDay IS NOT NULL AND completedAtMs IS NULL"
+    )
+    fun observeOpenDueDays(): Flow<List<Long>>
+
     @Query("""
         SELECT tasks.areaId AS areaId,
                COUNT(*) AS doneCount,
