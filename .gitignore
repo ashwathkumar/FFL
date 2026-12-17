@@ -34,3 +34,6 @@ Thumbs.db
 *.jks
 *.keystore
 keystore.properties
+
+# Design notes, kept local
+docs/concept.md
