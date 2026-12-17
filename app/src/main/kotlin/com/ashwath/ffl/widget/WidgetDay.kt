@@ -85,7 +85,18 @@ internal suspend fun loadWidgetDay(context: Context): WidgetDay {
  * The split between now and later comes from the same `shapeOfDay` the screen
  * uses, so the two can never disagree about what today holds — but the widget
  * renders one list, because a heading costs more than it earns at this size.
- * What the day has not reached yet is dimmed instead.
+ *
+ * Order is the whole of the editing this surface does, and it does it twice:
+ *
+ * What you said does not count goes last. The flag already means "baseline,
+ * not progress" to the digest and to the review; the home screen was the only
+ * place still giving a nightly routine the same standing as the work. Nothing
+ * is dropped — a short widget simply runs out of room before it reaches the
+ * baseline, and a tall one still shows all of it.
+ *
+ * And a window that has closed sinks. Anchored-first is right in the morning
+ * and wrong by lunchtime: a 6am routine held the top of the widget until
+ * midnight, which is the one position on the home screen worth anything.
  */
 private fun buildDay(
     open: List<TaskWithArea>,
@@ -94,19 +105,12 @@ private fun buildDay(
     now: LocalTime
 ): WidgetDay {
     val today = LocalDate.now()
-    val shape = shapeOfDay(open, today.toEpochDay(), minuteOfDay(now))
-    fun render(reached: Boolean): (TaskWithArea) -> WidgetTask = { item ->
-        WidgetTask(
-            id = item.task.id,
-            title = item.task.title,
-            meta = listOfNotNull(
-                windowLabel(item.task.startMinuteOfDay, item.task.endMinuteOfDay),
-                item.areaName
-            ).joinToString(" \u00b7 ").ifBlank { null },
-            tier = item.tier,
-            reached = reached
-        )
-    }
+    val minute = minuteOfDay(now)
+    val shape = shapeOfDay(open, today.toEpochDay(), minute)
+
+    val rows = shape.now.map { it to rankOf(it, minute) } +
+        shape.later.map { it to AHEAD }
+
     return WidgetDay(
         date = today.format(DayLabel),
         // Easing off reaches the home screen too: no Focus to measure the day
@@ -114,8 +118,50 @@ private fun buildDay(
         focus = if (easing) emptyList() else board.filter { it.tier == Tier.FOCUS }
             .map { it.area.name },
         easing = easing,
-        tasks = shape.now.map(render(true)) + shape.later.map(render(false))
+        tasks = rows
+            // Stable, so the time order `shapeOfDay` already put these in
+            // survives inside each band.
+            .sortedWith(
+                compareBy<Pair<TaskWithArea, Int>> {
+                    if (it.first.task.countsTowardDay) 0 else 1
+                }.thenBy { it.second }
+            )
+            .map { (item, rank) ->
+                WidgetTask(
+                    id = item.task.id,
+                    title = item.task.title,
+                    meta = listOfNotNull(
+                        windowLabel(item.task.startMinuteOfDay, item.task.endMinuteOfDay),
+                        item.listName,
+                        item.areaName
+                    ).joinToString(" · ").ifBlank { null },
+                    tier = item.tier,
+                    reached = rank <= UNTIMED
+                )
+            }
     )
+}
+
+private const val ANCHORED = 0
+private const val UNTIMED = 1
+private const val AHEAD = 2
+private const val BEHIND = 3
+
+/**
+ * Where a row sits within its half of the list.
+ *
+ * Live things first, in the order the day asks for them; then what you can do
+ * at any point today; then what the day has not reached; then what it has gone
+ * past. The last two are the dimmed ones — "not now", whether that is not yet
+ * or no longer.
+ */
+private fun rankOf(item: TaskWithArea, minute: Int): Int {
+    val end = item.task.endMinuteOfDay
+    return when {
+        end != null && minute >= end -> BEHIND
+        item.task.startMinuteOfDay != null -> ANCHORED
+        else -> UNTIMED
+    }
 }
 
 private fun entryPoint(context: Context): WidgetEntryPoint =

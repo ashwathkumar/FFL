@@ -26,7 +26,7 @@ class ListsViewModel @Inject constructor(
         .map { ListsUiState(lists = it, loading = false) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListsUiState())
 
-    fun addList(name: String) {
-        viewModelScope.launch { listRepository.add(name) }
+    fun addList(name: String, colorArgb: Int?) {
+        viewModelScope.launch { listRepository.add(name, colorArgb) }
     }
 }

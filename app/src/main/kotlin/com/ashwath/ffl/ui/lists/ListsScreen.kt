@@ -1,15 +1,19 @@
 package com.ashwath.ffl.ui.lists
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -26,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -91,9 +97,10 @@ fun ListsScreen(
         ListNameDialog(
             title = "New list",
             initial = "",
+            initialColorArgb = null,
             onDismiss = { naming = false },
-            onSave = {
-                viewModel.addList(it)
+            onSave = { name, color ->
+                viewModel.addList(name, color)
                 naming = false
             }
         )
@@ -113,6 +120,15 @@ private fun ListCard(summary: TaskListSummary, onClick: () -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            summary.list.colorArgb?.let { argb ->
+                Box(
+                    modifier = Modifier
+                        .padding(end = 10.dp)
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(Color(argb))
+                )
+            }
             Text(
                 text = summary.list.name,
                 style = MaterialTheme.typography.titleMedium,

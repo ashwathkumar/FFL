@@ -178,6 +178,7 @@ object BackupFormat {
         put("id", list.id)
         put("name", list.name)
         put("sortOrder", list.sortOrder)
+        maybe("colorArgb", list.colorArgb)
         put("createdAtMs", list.createdAtMs)
     }
 
@@ -254,6 +255,7 @@ object BackupFormat {
         id = json.getLong("id"),
         name = json.getString("name"),
         sortOrder = json.optInt("sortOrder", 0),
+        colorArgb = json.intOrNull("colorArgb"),
         createdAtMs = json.optLong("createdAtMs", 0L)
     )
 

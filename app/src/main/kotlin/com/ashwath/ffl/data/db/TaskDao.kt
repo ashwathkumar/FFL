@@ -56,7 +56,8 @@ interface TaskDao {
                task_series.rule AS seriesRule,
                task_series.weekdays AS seriesWeekdays,
                task_series.dayOfMonth AS seriesDayOfMonth,
-               task_lists.name AS listName
+               task_lists.name AS listName,
+               task_lists.colorArgb AS listColorArgb
         FROM tasks
         LEFT JOIN areas ON areas.id = tasks.areaId
         LEFT JOIN task_lists ON task_lists.id = tasks.listId
@@ -90,7 +91,8 @@ interface TaskDao {
                task_series.rule AS seriesRule,
                task_series.weekdays AS seriesWeekdays,
                task_series.dayOfMonth AS seriesDayOfMonth,
-               task_lists.name AS listName
+               task_lists.name AS listName,
+               task_lists.colorArgb AS listColorArgb
         FROM tasks
         LEFT JOIN areas ON areas.id = tasks.areaId
         LEFT JOIN task_lists ON task_lists.id = tasks.listId
@@ -268,7 +270,8 @@ interface TaskDao {
                task_series.rule AS seriesRule,
                task_series.weekdays AS seriesWeekdays,
                task_series.dayOfMonth AS seriesDayOfMonth,
-               task_lists.name AS listName
+               task_lists.name AS listName,
+               task_lists.colorArgb AS listColorArgb
         FROM tasks
         LEFT JOIN areas ON areas.id = tasks.areaId
         LEFT JOIN task_lists ON task_lists.id = tasks.listId

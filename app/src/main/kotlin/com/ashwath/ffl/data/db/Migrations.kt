@@ -122,3 +122,16 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_tasks_listId` ON `tasks` (`listId`)")
     }
 }
+
+/**
+ * Lets a list carry a colour.
+ *
+ * Nullable rather than defaulted: no colour is a real answer, and a column
+ * that arrived with one would have quietly decided for every list already
+ * there.
+ */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `task_lists` ADD COLUMN `colorArgb` INTEGER")
+    }
+}

@@ -26,6 +26,19 @@ data class TaskList(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val sortOrder: Int = 0,
+    /**
+     * A colour of your choosing, or none.
+     *
+     * Stored as the one colour you picked rather than a light and a dark
+     * shade, with the two renderings derived from it, so a pale yellow
+     * chosen in daylight still reads on the dark theme instead of
+     * disappearing into the page.
+     *
+     * It lands on the chip and nowhere else. Red here must not be able to
+     * make something look like a delete button, and amber must not be able
+     * to pass for Focus.
+     */
+    val colorArgb: Int? = null,
     val createdAtMs: Long = System.currentTimeMillis()
 )
 

@@ -107,7 +107,8 @@ data class TaskWithArea(
     val seriesWeekdays: Int? = null,
     val seriesDayOfMonth: Int? = null,
     /** The list it came from, so a dated one can say where it belongs. */
-    val listName: String? = null
+    val listName: String? = null,
+    val listColorArgb: Int? = null
 ) {
     val tier: Tier?
         get() = areaTier?.let { runCatching { Tier.valueOf(it) }.getOrNull() }

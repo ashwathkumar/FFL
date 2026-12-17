@@ -58,7 +58,7 @@ fun ListDetailScreen(
             title = state.list?.name ?: "List",
             onBack = onBack,
             actions = {
-                TextButton(onClick = { renaming = true }) { Text("Rename") }
+                TextButton(onClick = { renaming = true }) { Text("Edit") }
                 IconButton(onClick = { editing = TaskEditorTarget.New }) {
                     Icon(Icons.Outlined.Add, contentDescription = "Add to this list")
                 }
@@ -154,11 +154,12 @@ fun ListDetailScreen(
 
     if (renaming) {
         ListNameDialog(
-            title = "Rename list",
+            title = "Edit list",
             initial = state.list?.name.orEmpty(),
+            initialColorArgb = state.list?.colorArgb,
             onDismiss = { renaming = false },
-            onSave = {
-                viewModel.rename(it)
+            onSave = { name, color ->
+                viewModel.edit(name, color)
                 renaming = false
             }
         )

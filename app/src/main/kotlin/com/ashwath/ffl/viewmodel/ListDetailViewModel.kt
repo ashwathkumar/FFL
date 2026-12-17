@@ -70,8 +70,8 @@ class ListDetailViewModel @Inject constructor(
         viewModelScope.launch { taskRepository.delete(id) }
     }
 
-    fun rename(name: String) {
-        viewModelScope.launch { listRepository.rename(listId, name) }
+    fun edit(name: String, colorArgb: Int?) {
+        viewModelScope.launch { listRepository.edit(listId, name, colorArgb) }
     }
 
     fun askToDelete() {

@@ -53,20 +53,25 @@ class ListRepository @Inject constructor(
     fun observeTasks(listId: Long): Flow<List<TaskWithArea>> = periodDao.observeOpen()
         .flatMapLatest { period -> taskDao.observeInList(period?.id ?: NO_PERIOD, listId) }
 
-    suspend fun add(name: String): Long {
+    suspend fun add(name: String, colorArgb: Int?): Long {
         val clean = name.trim()
         if (clean.isEmpty()) return 0
         return listDao.insert(
-            TaskList(name = clean, sortOrder = listDao.maxSortOrder() + 1)
+            TaskList(
+                name = clean,
+                colorArgb = colorArgb,
+                sortOrder = listDao.maxSortOrder() + 1
+            )
         )
     }
 
-    suspend fun rename(id: Long, name: String) {
+    suspend fun edit(id: Long, name: String, colorArgb: Int?) {
         val clean = name.trim()
         if (clean.isEmpty()) return
         val list = listDao.getById(id) ?: return
-        listDao.update(list.copy(name = clean))
-        // A dated task wears its list's name in the day, so the day is stale.
+        listDao.update(list.copy(name = clean, colorArgb = colorArgb))
+        // A dated task wears its list's name and colour in the day, so the
+        // day is stale.
         surfaces.refresh()
     }
 
