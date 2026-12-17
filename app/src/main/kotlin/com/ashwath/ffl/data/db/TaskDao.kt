@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.ashwath.ffl.data.model.AreaDoneTally
+import com.ashwath.ffl.data.model.DoneStamp
 import com.ashwath.ffl.data.model.Task
 import com.ashwath.ffl.data.model.TaskWithArea
 import kotlinx.coroutines.flow.Flow
@@ -184,6 +185,27 @@ interface TaskDao {
         GROUP BY tasks.areaId
     """)
     suspend fun doneTallyBetween(fromMs: Long, toMs: Long): List<AreaDoneTally>
+
+    /**
+     * Every finished thing in a stretch of time, with no aggregation.
+     *
+     * The mirror needs the same rows the review tallies, but arranged by week
+     * as well as by area, so it takes them unrolled and buckets them against
+     * the calendar. Same two exclusions as the tally: the flag means
+     * "baseline, not progress" here too, and an untagged row still counts.
+     */
+    @Query("""
+        SELECT tasks.areaId AS areaId,
+               tasks.listId AS listId,
+               tasks.completedAtMs AS completedAtMs
+        FROM tasks
+        WHERE tasks.completedAtMs IS NOT NULL
+          AND tasks.completedAtMs >= :fromMs
+          AND tasks.completedAtMs < :toMs
+          AND tasks.countsTowardDay = 1
+        ORDER BY tasks.completedAtMs ASC
+    """)
+    suspend fun doneStampsBetween(fromMs: Long, toMs: Long): List<DoneStamp>
 
     /**
      * Forgets the days of a repeat that went by untouched.

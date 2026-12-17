@@ -30,6 +30,10 @@ interface TaskListDao {
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM task_lists")
     suspend fun maxSortOrder(): Int
 
+    /** Every list, in board order, for a screen that joins to them itself. */
+    @Query("SELECT * FROM task_lists ORDER BY sortOrder ASC, name COLLATE NOCASE ASC")
+    suspend fun getAll(): List<TaskList>
+
     /**
      * Every list, with what is still open in it.
      *

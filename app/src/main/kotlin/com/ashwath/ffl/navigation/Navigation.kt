@@ -13,6 +13,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.ashwath.ffl.ui.home.BoardScreen
+import com.ashwath.ffl.ui.home.MirrorScreen
 import com.ashwath.ffl.ui.home.ReviewScreen
 import com.ashwath.ffl.ui.lists.ListDetailScreen
 import com.ashwath.ffl.ui.lists.ListsScreen
@@ -25,6 +26,7 @@ sealed class Screen(val route: String) {
     data object Settings : Screen("settings")
     data object Lists : Screen("lists")
     data object Review : Screen("review")
+    data object Mirror : Screen("mirror")
 
     /** One list, by id. */
     data object ListDetail : Screen("lists/{listId}") {
@@ -58,7 +60,10 @@ fun FflNavHost(navController: NavHostController, newTaskRequest: Long = 0L) {
             )
         }
         composable(Screen.Board.route) {
-            BoardScreen(onClosePeriod = { navController.navigate(Screen.Review.route) })
+            BoardScreen(
+                onClosePeriod = { navController.navigate(Screen.Review.route) },
+                onOpenMirror = { navController.navigate(Screen.Mirror.route) }
+            )
         }
         composable(Screen.Lists.route) {
             ListsScreen(onOpenList = { navController.navigate(Screen.ListDetail.of(it)) })
@@ -77,6 +82,13 @@ fun FflNavHost(navController: NavHostController, newTaskRequest: Long = 0L) {
                 onBack = { navController.popBackStack() },
                 onClosed = { navController.popBackStack() }
             )
+        }
+        composable(Screen.Mirror.route) {
+            MirrorScreen(onBack = {
+                if (!navController.popBackStack()) {
+                    navController.navigate(Screen.Board.route) { launchSingleTop = true }
+                }
+            })
         }
         composable(Screen.Settings.route) {
             SettingsScreen(onBack = {

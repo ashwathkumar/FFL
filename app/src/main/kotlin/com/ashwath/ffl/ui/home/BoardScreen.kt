@@ -47,6 +47,7 @@ private val DayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM")
 @Composable
 fun BoardScreen(
     onClosePeriod: () -> Unit,
+    onOpenMirror: () -> Unit,
     viewModel: BoardViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,6 +61,7 @@ fun BoardScreen(
         onOpenArea = { editorTarget = AreaEditorTarget.Existing(it) },
         onEditPeriod = { editingPeriod = true },
         onClosePeriod = onClosePeriod,
+        onOpenMirror = onOpenMirror,
         onEaseOff = viewModel::startLowCapacity,
         onResume = viewModel::endLowCapacity
     )
@@ -105,6 +107,7 @@ private fun BoardContent(
     onOpenArea: (AreaAssignment) -> Unit,
     onEditPeriod: () -> Unit,
     onClosePeriod: () -> Unit,
+    onOpenMirror: () -> Unit,
     onEaseOff: () -> Unit,
     onResume: () -> Unit
 ) {
@@ -173,6 +176,7 @@ private fun BoardContent(
             }
 
             if (!state.isLowCapacity) {
+                item(key = "mirror") { MirrorRow(onClick = onOpenMirror) }
                 item(key = "period-actions") {
                     Row {
                         TextButton(onClick = onEditPeriod) { Text("Edit this period") }
@@ -236,6 +240,44 @@ private fun AreaCard(assignment: AreaAssignment, onClick: () -> Unit) {
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
+        }
+    }
+}
+
+/**
+ * The way in to the mirror, kept at the bottom of the board on purpose.
+ *
+ * Not a tab. A screen about what has been happening, sitting where you land
+ * every time you open the app, is a scoreboard however carefully it is
+ * worded — so it lives one tap further in, below the things you came here to
+ * do, and nothing ever sends you to it.
+ *
+ * Gone entirely while easing off. The board has just narrowed to your Floor
+ * on purpose; a look back at the last six weeks is exactly the wrong offer to
+ * make at that moment.
+ */
+@Composable
+private fun MirrorRow(onClick: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+            .clickable(onClick = onClick)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Text(
+                text = "How it's been going",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = "What has actually been happening, area by area. " +
+                    "No targets, no scores.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
         }
     }
 }
