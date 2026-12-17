@@ -329,16 +329,35 @@ fun TaskEditorDialog(
                     }
                 }
 
-                Label("The day's count")
+                // The same flag, named for whichever count can actually see
+                // it. The digest counts a day and needs a date to do it, so
+                // for anything undated — in a list, or in Anytime — the only
+                // count in play is the period review's tally. Calling that
+                // "today" is a sentence about nothing.
+                val inADay = due != null
+                Label(if (inADay) "The day's count" else "Counting")
                 FilterChip(
                     selected = counts,
                     onClick = { counts = !counts },
-                    label = { Text(if (counts) "Counts toward today" else "Not counted") }
+                    label = {
+                        Text(
+                            when {
+                                !counts -> "Not counted"
+                                inADay -> "Counts toward today"
+                                else -> "Counted as progress"
+                            }
+                        )
+                    }
                 )
                 if (!counts) {
                     Hint(
-                        "Still in the day — it just stops adding to the number the " +
-                            "digest reports. For the baseline you keep anyway."
+                        if (inADay) {
+                            "Still in the day — it just stops adding to the number " +
+                                "the digest reports. For the baseline you keep anyway."
+                        } else {
+                            "Still here — it just stays out of the tally the period " +
+                                "review shows. For the baseline you keep anyway."
+                        }
                     )
                 }
 
