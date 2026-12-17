@@ -89,24 +89,9 @@ fun WhenSheet(
     onLead: (Int) -> Unit,
     onCustomLead: () -> Unit,
     onToggleRepeatOptions: () -> Unit,
-    onRepeat: (RepeatSpec?) -> Unit,
-    onDone: () -> Unit
+    onRepeat: (RepeatSpec?) -> Unit
 ) {
     val today = LocalDate.now()
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "When",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f)
-        )
-        TextButton(onClick = onDone) { Text("Done") }
-    }
 
     if (listId != null) {
         // The state the rest are an escape from: in the list, and nowhere
@@ -543,4 +528,29 @@ private fun ringLine(startMinute: Int, leadMinutes: Int, repeating: Boolean): St
     }
     val each = if (repeating) ", every time it comes round" else ""
     return "Rings at " + clockLabel(wrapped) + day + each + "."
+}
+
+/**
+ * The panel's title and its way out, kept out of the scrolling part.
+ *
+ * Done has to be reachable from wherever you happen to be in the panel. It
+ * used to sit at the top of the scroll, which meant finishing a task ended
+ * with a long drag back up — and a drag that overshoots the top of a bottom
+ * sheet is a drag on the sheet itself.
+ */
+@Composable
+fun WhenHeader(onDone: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "When",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onDone) { Text("Done") }
+    }
 }

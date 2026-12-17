@@ -1,5 +1,6 @@
 package com.ashwath.ffl.ui.today
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -165,7 +167,14 @@ fun TaskEditorDialog(
     var showRepeatOptions by remember { mutableStateOf(existing?.repeat != null) }
 
     val busyDays by marks.busyDays.collectAsStateWithLifecycle()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // While the When panel is up, a drag that runs past the top of its
+    // scroll must not take the sheet with it: the whole half-written task
+    // would go with it, and reaching for Done is exactly the gesture that
+    // does it. Done and the back gesture still close the panel.
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || panel != Panel.WHEN }
+    )
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
 
@@ -190,6 +199,12 @@ fun TaskEditorDialog(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        // Inside the sheet, so it is registered against the sheet's own
+        // dispatcher and runs before the one that would close it. Back
+        // belongs to the panel while a panel is open: leaving the panel is
+        // what you meant, not throwing the half-written task away.
+        BackHandler(enabled = panel != null) { panel = null }
+
         Column(
             modifier = Modifier
                 .imePadding()
@@ -197,7 +212,14 @@ fun TaskEditorDialog(
                 .padding(horizontal = 16.dp)
         ) {
             if (panel == Panel.WHEN) {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                // Outside the scroll, so finishing never means dragging all
+                // the way back to the top.
+                WhenHeader(onDone = { panel = null })
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     WhenSheet(
                         listId = listId,
                         due = due,
@@ -225,8 +247,7 @@ fun TaskEditorDialog(
                         onLead = { leadMinutes = it },
                         onCustomLead = { pickingLead = true },
                         onToggleRepeatOptions = { showRepeatOptions = !showRepeatOptions },
-                        onRepeat = ::chooseRepeat,
-                        onDone = { panel = null }
+                        onRepeat = ::chooseRepeat
                     )
                 }
                 return@Column

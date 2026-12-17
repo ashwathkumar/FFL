@@ -38,6 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ashwath.ffl.data.model.TaskListSummary
 import com.ashwath.ffl.ui.common.SlimTopBar
+import com.ashwath.ffl.ui.theme.listChipOf
 import com.ashwath.ffl.viewmodel.ListsViewModel
 
 /**
@@ -107,10 +108,21 @@ fun ListsScreen(
     }
 }
 
+/**
+ * One list, wearing its colour.
+ *
+ * The card is tinted rather than given a dot beside the name, which is how
+ * the board already says what tier an area is in. A colour you chose should
+ * be the thing you see from across the screen; a 10dp dot is a footnote.
+ *
+ * The same `listChipOf` the task rows use, so a list is the same colour
+ * wherever it turns up, and no colour still means the plain surface.
+ */
 @Composable
 private fun ListCard(summary: TaskListSummary, onClick: () -> Unit) {
+    val chip = listChipOf(summary.list.colorArgb)
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = chip.container,
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -120,18 +132,10 @@ private fun ListCard(summary: TaskListSummary, onClick: () -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            summary.list.colorArgb?.let { argb ->
-                Box(
-                    modifier = Modifier
-                        .padding(end = 10.dp)
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(Color(argb))
-                )
-            }
             Text(
                 text = summary.list.name,
                 style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
             // Nothing where there is nothing. A list showing "0" would be
